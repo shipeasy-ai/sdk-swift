@@ -207,13 +207,19 @@ enum I18n {
         return head
     }
 
-    /// The `t()` body, given whatever blob is cached (nil = not loaded).
-    static func translate(_ key: String, _ variables: [String: Any], blob: I18nBlob?, profile: String) -> String {
-        guard let blob else { return key }
+    /// The `t()` body, given whatever blob is cached (nil = not loaded). Same
+    /// contract as sdk-ts `i18n.t(key, fallback, vars)` and sdk-ruby
+    /// `Shipeasy::I18n.t`: a missing key — or no strings at all yet — renders
+    /// `fallback` through the same interpolation + plural rules, so the
+    /// first frame before `loadStrings()` lands shows real copy, not a key.
+    /// With no fallback, the key.
+    static func translate(
+        _ key: String, fallback: String?, _ variables: [String: Any], blob: I18nBlob?, profile: String
+    ) -> String {
         let loc = locale(blob: blob, profile: profile)
         // Plurals: a numeric `count` tries key.<category>, key.other, then key.
-        let found = Plurals.candidateKeys(key, variables, loc).first { blob.strings[$0] != nil }
-        var value = found.flatMap { blob.strings[$0] } ?? key
+        let found = blob.flatMap { b in Plurals.candidateKeys(key, variables, loc).first { b.strings[$0] != nil } }
+        var value = found.flatMap { blob?.strings[$0] } ?? fallback ?? key
         for (k, v) in variables {
             value = value.replacingOccurrences(of: "{{\(k)}}", with: "\(v)")
         }

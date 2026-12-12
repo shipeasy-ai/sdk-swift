@@ -159,6 +159,42 @@ final class I18nTests: ShipeasyProdEnvTestCase {
         XCTAssertEqual(c.t("missing.key"), "missing.key")
     }
 
+    func testFallbackWhenKeyMissing() {
+        let c = seeded("en", ["hi": "Hello {{name}}"])
+        XCTAssertEqual(c.t("hi", fallback: "Hey {{name}}", ["name": "Sam"]), "Hello Sam", "a published value wins")
+        XCTAssertEqual(c.t("missing", fallback: "Welcome, {{name}}", ["name": "Sam"]), "Welcome, Sam")
+        XCTAssertEqual(c.t("missing", fallback: "Plain"), "Plain")
+        XCTAssertEqual(c.t("missing"), "missing", "no fallback → the key")
+    }
+
+    func testFallbackWhenStringsNotLoaded() {
+        // Offline client: nothing is (or will be) fetched.
+        let c = client(StringsStub([:]), profile: "ru:prod", network: false)
+        XCTAssertEqual(c.t("cta", fallback: "Buy now"), "Buy now")
+        XCTAssertEqual(c.t("cta"), "cta")
+        // Plural rules use the profile's language even with no blob.
+        XCTAssertEqual(
+            c.t("q", fallback: "{count, plural, one {# вопрос} few {# вопроса} many {# вопросов} other {# вопроса}}", ["count": 5]),
+            "5 вопросов"
+        )
+    }
+
+    func testFallbackWhenFetchFails() async {
+        let stub = StringsStub([:])
+        stub.fail = true
+        let c = client(stub, profile: "en:prod")
+        _ = await c.loadStrings()
+        XCTAssertEqual(c.t("q.count", fallback: "{{count}} questions", ["count": 3]), "3 questions")
+    }
+
+    func testFallbackIsRenderedWithPluralBlocks() {
+        let c = seeded("en", [:])
+        let fb = "{count, plural, =0 {No questions} one {# question} other {# questions}}"
+        XCTAssertEqual(c.t("q", fallback: fb, ["count": 0]), "No questions")
+        XCTAssertEqual(c.t("q", fallback: fb, ["count": 1]), "1 question")
+        XCTAssertEqual(c.t("q", fallback: fb, ["count": 7], profile: "x:prod"), "7 questions")
+    }
+
     private let ru: [String: String] = [
         "q.count.one": "{{count}} вопрос",
         "q.count.few": "{{count}} вопроса",

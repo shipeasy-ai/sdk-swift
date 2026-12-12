@@ -48,7 +48,7 @@ fractional rollout and experiment on every launch. See
 | `client.getFlag/getConfig/getKillswitch` | Cached reads for the current user. |
 | `client.universe(_:).assign()` | Assign the user within a universe (a mutual-exclusion pool — the user lands in at most one of its experiments) and read the resolved params. Auto-logs one exposure when enrolled. |
 | `client.track(_:properties:)` | Conversion telemetry (fire-and-forget). |
-| `client.t(_:_:profile:)` / `locale(profile:)` / `format(profile:)` | Published i18n strings (plurals, `{{var}}`) and locale-bound formatters — synchronous reads of the strings `loadStrings()` fetched. See [i18n](i18n.md). |
+| `client.t(_:fallback:_:profile:)` / `locale(profile:)` / `format(profile:)` | Published i18n strings (plurals, `{{var}}`) and locale-bound formatters — synchronous reads of the strings `loadStrings()` fetched. See [i18n](i18n.md). |
 | `see(_:)` family           | Structured error reporting. See [error-reporting](error-reporting.md). |
 
 ## Pages

@@ -31,7 +31,7 @@ Users are taught exactly **two** things, and the docs must never drift from them
    `refreshAssignments()`, the reads `getFlag` / `getConfig` / `getKillswitch`,
    universe assignment via `universe(_:).assign()`, `track(_:properties:)`, and
    i18n — `loadStrings(profile:force:)` (async) plus the synchronous
-   `t(_:_:profile:)` / `locale(profile:)` / `format(profile:)`. The i18n profile is a
+   `t(_:fallback:_:profile:)` / `locale(profile:)` / `format(profile:)`. The i18n profile is a
    `configureClient(profile:)` option, never a separate init.
 
 Plus the package-level `see()` / `seeViolation()` / `controlFlowException()` error

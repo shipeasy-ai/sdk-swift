@@ -16,10 +16,12 @@ client key — there is no separate i18n init.
   fetches `GET {cdnBaseURL}/sdk/i18n/strings?profile=…` with `X-SDK-Key`, cached
   per profile for `i18nCacheTTL` seconds. A failure logs at warn, keeps the last
   good copy, and never throws.
-- `ShipeasyClient.t(_ key: String, _ variables: [String: Any] = [:], profile: String? = nil) -> String`
-  is synchronous (`nonisolated`), so it works in a SwiftUI `body`. Returns the key
-  while strings are not loaded or the key is missing; a miss or an expired copy
-  starts one background fetch. `{{var}}` interpolation; a numeric `count` picks
+- `ShipeasyClient.t(_ key: String, fallback: String? = nil, _ variables: [String: Any] = [:], profile: String? = nil) -> String`
+  is synchronous (`nonisolated`), so it works in a SwiftUI `body`. Same contract
+  as sdk-ts `i18n.t(key, fallback, vars)` and sdk-ruby `Shipeasy::I18n.t`: a
+  missing key, or strings not loaded / unfetchable, returns `fallback` rendered
+  with the same interpolation and plural rules; with no fallback, the key. A miss
+  or an expired copy starts one background fetch. `{{var}}` interpolation; a numeric `count` picks
   `key.<zero|one|two|few|many|other>` by the CLDR cardinal rule, then
   `key.other`, then `key` (the plural table is ported from sdk-ruby, not
   `.stringsdict`, so every SDK picks the same form; unknown locales use the

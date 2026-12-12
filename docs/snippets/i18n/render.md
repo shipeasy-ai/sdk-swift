@@ -8,6 +8,10 @@ let client = shipeasyClient()!
 // key; returns the key itself until strings load or when the key is missing
 Text(client.t("checkout.cta"))
 
+// optional `fallback:` — shown instead of the key until strings load, when the
+// key is unpublished, or when the fetch failed; same {{var}} + plural rendering
+Text(client.t("checkout.cta", fallback: "Buy {{item}}", ["item": product.name]))
+
 // variables fill {{name}} placeholders; a numeric `count` picks the plural form
 // (key.one / key.few / key.many / key.other) and expands ICU plural blocks
 Text(client.t("cart.items", ["count": cart.count, "name": user.name]))

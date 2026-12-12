@@ -89,7 +89,7 @@ public actor ShipeasyClient {
     public let anonymousId: String
 
     /// Published i18n strings, per profile. Lock-guarded outside the actor so
-    /// ``t(_:_:profile:)`` is synchronous (see I18n.swift).
+    /// ``t(_:fallback:_:profile:)`` is synchronous (see I18n.swift).
     nonisolated let i18n: I18nStore
 
     private var userId: String?
@@ -345,7 +345,7 @@ public actor ShipeasyClient {
     // MARK: - i18n
 
     /// Fetch the published strings for `profile` (default: the configured
-    /// `profile`) with the client key, so ``t(_:_:profile:)`` can resolve them.
+    /// `profile`) with the client key, so ``t(_:fallback:_:profile:)`` can resolve them.
     /// A copy younger than `i18nCacheTTL` is reused unless `force`. Returns
     /// whether strings are available; a failed fetch keeps the last good copy,
     /// logs at warn, and never throws. `configureClient(profile:)` already
@@ -360,18 +360,23 @@ public actor ShipeasyClient {
     /// configured one). Synchronous — never touches the network on the calling
     /// thread, so it is safe in a SwiftUI `body`.
     ///
-    /// - Returns the key itself while the strings are not loaded or the key is
-    ///   missing (and starts a background fetch when the cache is empty or older
-    ///   than the TTL).
+    /// - Returns `fallback` (rendered with the same variables and plural rules)
+    ///   while the strings are not loaded or the key is missing — or the key
+    ///   itself when no fallback is given — and starts a background fetch when
+    ///   the cache is empty or older than the TTL. Mirrors sdk-ts
+    ///   `i18n.t(key, fallback, vars)`; `fallback` comes before the variables so
+    ///   existing `t("k", ["count": 2])` calls are unchanged.
     /// - `{{name}}` placeholders are filled from `variables`.
     /// - A numeric `count` picks a plural form: `key.<one|few|many|…>` by the
     ///   locale's CLDR rule, then `key.other`, then `key`.
     /// - ICU blocks in a value — `{count, plural, =0 {none} one {# item} other {# items}}`
     ///   — are expanded (`#` is the number; `=N` beats the category).
-    nonisolated public func t(_ key: String, _ variables: [String: Any] = [:], profile: String? = nil) -> String {
+    nonisolated public func t(
+        _ key: String, fallback: String? = nil, _ variables: [String: Any] = [:], profile: String? = nil
+    ) -> String {
         let p = profile ?? i18n.defaultProfile
         i18n.refreshIfNeeded(p)
-        return I18n.translate(key, variables, blob: i18n.blob(p), profile: p)
+        return I18n.translate(key, fallback: fallback, variables, blob: i18n.blob(p), profile: p)
     }
 
     /// The BCP 47 locale `profile` serves: the fetched blob's `locale`, else the
@@ -664,7 +669,7 @@ final class ClientGlobal: @unchecked Sendable {
 ///
 /// i18n rides the same call — there is no separate i18n init: `profile`
 /// (`"ru:prod"`; default: the project's default profile) is what
-/// ``ShipeasyClient/t(_:_:profile:)`` translates from, fetched from `cdnBaseURL`
+/// ``ShipeasyClient/t(_:fallback:_:profile:)`` translates from, fetched from `cdnBaseURL`
 /// and cached for `i18nCacheTTL` seconds.
 @discardableResult
 public func configureClient(

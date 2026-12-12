@@ -138,6 +138,7 @@ let client = configureClient(clientKey: "pk_live_…", profile: "ru:prod")
 await client.loadStrings()                     // fetch (client key); cached i18nCacheTTL (60s)
 
 client.t("checkout.cta")                       // synchronous; returns the key until loaded / if missing
+client.t("cta", fallback: "Buy {{item}}", ["item": "Pro"]) // fallback (rendered) instead of the key
 client.t("cart.hello", ["name": "Аня"])        // {{name}} interpolation
 client.t("q.count", ["count": 5])              // q.count.many → "5 вопросов" (CLDR plural keys)
 client.locale()                                // "ru" (blob locale → profile language → "en")
