@@ -1,3 +1,24 @@
-i18n is not part of the native client SDK — see the i18n page
-(<https://shipeasy-ai.github.io/sdk-swift/pages/i18n.md>). A native app localizes
-its copy with the platform's own tooling (String Catalogs / `Localizable.strings`).
+Translate and format with the configured client. `t`, `locale` and `format` are
+synchronous — safe in a SwiftUI `body`. Assumes `configureClient(...)` ran at
+startup — see Installation.
+
+```swift
+let client = shipeasyClient()!
+
+// key; returns the key itself until strings load or when the key is missing
+Text(client.t("checkout.cta"))
+
+// variables fill {{name}} placeholders; a numeric `count` picks the plural form
+// (key.one / key.few / key.many / key.other) and expands ICU plural blocks
+Text(client.t("cart.items", ["count": cart.count, "name": user.name]))
+
+// optional `profile:` — translate from a profile other than the configured one
+Text(client.t("checkout.cta", profile: "{{PROFILE}}"))
+
+// formatters bound to the profile's locale; never throw
+let f = client.format()
+Text(f.date(order.placedAt))                 // short numeric date
+Text(f.currency(order.total, code: "EUR"))   // money in ISO 4217 `code`
+Text(f.list(order.items.map(\.name)))        // "a, b and c"
+Text(f.relative(order.placedAt))             // "yesterday", "3 days ago"
+```

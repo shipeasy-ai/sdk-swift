@@ -32,7 +32,7 @@ let pageBlurb: [String: String] = [
     "configs": "`getConfig`, typed reads, defaults.",
     "killswitches": "`getKillswitch`, named switches.",
     "experiments": "`universe(name).assign()`, `Assignment`, `track`.",
-    "i18n": "Not part of the native client SDK.",
+    "i18n": "`t()` with plurals, `locale()`, locale-bound formatters.",
     "error-reporting": "`see()` structured error reporting.",
     "testing": "Hermetic tests: inject an `AnonymousStore` + transport stub.",
     "openfeature": "OpenFeature interop notes.",

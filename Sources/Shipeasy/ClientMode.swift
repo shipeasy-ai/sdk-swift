@@ -63,7 +63,7 @@ public struct UserDefaultsAnonymousStore: AnonymousStore {
 
 /// The native mobile client handle. Holds a public client key, one device user,
 /// and the cached assignments from the last `POST /sdk/evaluate`. Construct once
-/// per app (usually via ``configureClient(clientKey:baseURL:env:session:isNetworkEnabled:isTrackingEnabled:telemetryURL:store:privateAttributes:transport:)``
+/// per app (usually via ``configureClient(clientKey:baseURL:env:session:isNetworkEnabled:isTrackingEnabled:telemetryURL:store:privateAttributes:transport:profile:cdnBaseURL:i18nCacheTTL:)``
 /// and read back with ``shipeasyClient()``). Reads are `async` because the type
 /// is an `actor`, but they never touch the network — they serve the cache.
 public actor ShipeasyClient {
@@ -87,6 +87,10 @@ public actor ShipeasyClient {
     /// The stable, persisted anonymous bucketing id — resolved once at init from
     /// the store (or freshly minted + written back on first launch).
     public let anonymousId: String
+
+    /// Published i18n strings, per profile. Lock-guarded outside the actor so
+    /// ``t(_:_:profile:)`` is synchronous (see I18n.swift).
+    nonisolated let i18n: I18nStore
 
     private var userId: String?
     private var userAttributes: [String: Any] = [:]
@@ -133,7 +137,10 @@ public actor ShipeasyClient {
         telemetryURL: String = "https://t.shipeasy.ai",
         store: AnonymousStore = UserDefaultsAnonymousStore(),
         privateAttributes: [String] = [],
-        transport: Transport? = nil
+        transport: Transport? = nil,
+        profile: String? = nil,
+        cdnBaseURL: URL = URL(string: "https://cdn.shipeasy.ai")!,
+        i18nCacheTTL: TimeInterval = 60
     ) {
         self.clientKey = clientKey
         self.baseURL = baseURL
@@ -151,7 +158,7 @@ public actor ShipeasyClient {
         // in production only; explicit value overrides. Telemetry is additionally
         // forced OFF whenever the master network switch is OFF (fully offline).
         let trackingOn = netOn && (isTrackingEnabled ?? prod)
-        self.transport = transport ?? { req in
+        let resolvedTransport: Transport = transport ?? { req in
             let (data, response) = try await session.seData(for: req)
             // corelibs-foundation (Linux) has no HTTPURLResponse() initializer,
             // and a non-HTTP response is unusable anyway — surface it as an error.
@@ -160,6 +167,17 @@ public actor ShipeasyClient {
             }
             return (data, http)
         }
+        self.transport = resolvedTransport
+        // `default` is the edge's alias for the project's default profile — the
+        // same default sdk-ruby's `config.profile` carries.
+        self.i18n = I18nStore(
+            clientKey: clientKey,
+            defaultProfile: (profile?.isEmpty == false ? profile : nil) ?? "default",
+            cdnBaseURL: cdnBaseURL,
+            ttl: max(0, i18nCacheTTL),
+            networkEnabled: netOn,
+            transport: resolvedTransport
+        )
         // Resolve the stable device anon id: adopt the persisted one if valid,
         // else mint a fresh UUID and write it back for the next launch. This is
         // the whole point of the client SDK — bucketing stability across launches.
@@ -322,6 +340,51 @@ public actor ShipeasyClient {
             return Eval.enabled(map["value"] ?? map["enabled"])
         }
         return Eval.enabled(entry)
+    }
+
+    // MARK: - i18n
+
+    /// Fetch the published strings for `profile` (default: the configured
+    /// `profile`) with the client key, so ``t(_:_:profile:)`` can resolve them.
+    /// A copy younger than `i18nCacheTTL` is reused unless `force`. Returns
+    /// whether strings are available; a failed fetch keeps the last good copy,
+    /// logs at warn, and never throws. `configureClient(profile:)` already
+    /// starts this at launch — await it before the first render to avoid a
+    /// frame of raw keys.
+    @discardableResult
+    nonisolated public func loadStrings(profile: String? = nil, force: Bool = false) async -> Bool {
+        await i18n.load(profile ?? i18n.defaultProfile, force: force)
+    }
+
+    /// Translate `key` from the cached strings of `profile` (default: the
+    /// configured one). Synchronous — never touches the network on the calling
+    /// thread, so it is safe in a SwiftUI `body`.
+    ///
+    /// - Returns the key itself while the strings are not loaded or the key is
+    ///   missing (and starts a background fetch when the cache is empty or older
+    ///   than the TTL).
+    /// - `{{name}}` placeholders are filled from `variables`.
+    /// - A numeric `count` picks a plural form: `key.<one|few|many|…>` by the
+    ///   locale's CLDR rule, then `key.other`, then `key`.
+    /// - ICU blocks in a value — `{count, plural, =0 {none} one {# item} other {# items}}`
+    ///   — are expanded (`#` is the number; `=N` beats the category).
+    nonisolated public func t(_ key: String, _ variables: [String: Any] = [:], profile: String? = nil) -> String {
+        let p = profile ?? i18n.defaultProfile
+        i18n.refreshIfNeeded(p)
+        return I18n.translate(key, variables, blob: i18n.blob(p), profile: p)
+    }
+
+    /// The BCP 47 locale `profile` serves: the fetched blob's `locale`, else the
+    /// profile's language (`ru` for `ru:prod`), else `en`.
+    nonisolated public func locale(profile: String? = nil) -> String {
+        let p = profile ?? i18n.defaultProfile
+        return I18n.locale(blob: i18n.blob(p), profile: p)
+    }
+
+    /// Date / time / number / currency / list / relative formatters bound to
+    /// ``locale(profile:)``: `client.format().date(d)`, `.currency(10, code: "EUR")`.
+    nonisolated public func format(profile: String? = nil) -> I18nFormat {
+        I18nFormat(locale: locale(profile: profile))
     }
 
     // MARK: - Local overrides
@@ -563,7 +626,7 @@ public actor ShipeasyClient {
 // MARK: - Package-global client front door
 
 /// Process-wide holder for the single ``ShipeasyClient`` built by
-/// ``configureClient(clientKey:baseURL:env:session:isNetworkEnabled:isTrackingEnabled:telemetryURL:store:privateAttributes:transport:)``.
+/// ``configureClient(clientKey:baseURL:env:session:isNetworkEnabled:isTrackingEnabled:telemetryURL:store:privateAttributes:transport:profile:cdnBaseURL:i18nCacheTTL:)``.
 /// First-config-wins, matching the server SDK's `configure(...)` idempotency.
 final class ClientGlobal: @unchecked Sendable {
     static let shared = ClientGlobal()
@@ -598,6 +661,11 @@ final class ClientGlobal: @unchecked Sendable {
 /// The device `anonymous_id` is resolved from `store` (``UserDefaults`` by
 /// default) and persisted, so a logged-out user buckets identically across
 /// launches.
+///
+/// i18n rides the same call — there is no separate i18n init: `profile`
+/// (`"ru:prod"`; default: the project's default profile) is what
+/// ``ShipeasyClient/t(_:_:profile:)`` translates from, fetched from `cdnBaseURL`
+/// and cached for `i18nCacheTTL` seconds.
 @discardableResult
 public func configureClient(
     clientKey: String,
@@ -609,7 +677,10 @@ public func configureClient(
     telemetryURL: String = "https://t.shipeasy.ai",
     store: AnonymousStore = UserDefaultsAnonymousStore(),
     privateAttributes: [String] = [],
-    transport: ShipeasyClient.Transport? = nil
+    transport: ShipeasyClient.Transport? = nil,
+    profile: String? = nil,
+    cdnBaseURL: URL = URL(string: "https://cdn.shipeasy.ai")!,
+    i18nCacheTTL: TimeInterval = 60
 ) -> ShipeasyClient {
     let (client, fresh) = ClientGlobal.shared.configureOnce {
         ShipeasyClient(
@@ -622,13 +693,20 @@ public func configureClient(
             telemetryURL: telemetryURL,
             store: store,
             privateAttributes: privateAttributes,
-            transport: transport
+            transport: transport,
+            profile: profile,
+            cdnBaseURL: cdnBaseURL,
+            i18nCacheTTL: i18nCacheTTL
         )
     }
     if fresh {
         // Fire-and-forget an anonymous evaluation so `getFlag(...)` resolves for
         // logged-out users without an explicit identify().
         Task { await client.identify([:]) }
+        // An app that names its i18n profile gets its strings fetched at launch
+        // too. Without one, nothing is fetched until the first `t()` — a
+        // flags-only app pays no i18n request.
+        if profile != nil { Task { await client.loadStrings() } }
     }
     return client
 }

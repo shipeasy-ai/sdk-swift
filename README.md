@@ -40,7 +40,7 @@ doc page and snippet is also fetchable by URL — start from the manifest at
 ## Install
 
 ```bash
-.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.1.0")
+.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.2.0")
 ```
 
 Where to call `configureClient()` (App / `@main` / SceneDelegate) and how to plug
@@ -77,7 +77,7 @@ launch, then `await shipeasyClient()?.getFlag(...)` anywhere.
 | [Dynamic configs](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/configs.md) | `getConfig`, typed reads, defaults. |
 | [Kill switches](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/killswitches.md) | `getKillswitch`, named switches. |
 | [Experiments](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/experiments.md) | `universe(name).assign()`, `Assignment`, `track`. |
-| [Internationalization](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/i18n.md) | Not part of the native client SDK. |
+| [Internationalization](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/i18n.md) | `t()` with plurals, `locale()`, locale-bound formatters. |
 | [Error reporting](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/error-reporting.md) | `see()` structured error reporting. |
 | [Testing](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/testing.md) | Hermetic tests: inject an `AnonymousStore` + transport stub. |
 | [OpenFeature](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/openfeature.md) | OpenFeature interop notes. |

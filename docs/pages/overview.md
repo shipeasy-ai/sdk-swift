@@ -1,7 +1,7 @@
 # Overview
 
 `Shipeasy` is the **native client** Swift SDK for [Shipeasy](https://shipeasy.ai) —
-feature flags, dynamic configs, kill switches, and A/B experiments for an
+feature flags, dynamic configs, kill switches, A/B experiments, and i18n for an
 iOS / macOS / tvOS / watchOS app. It uses a **public client key** (`pk_…`, safe
 to embed in a shipped app), evaluates one device user server-side over
 `POST /sdk/evaluate`, and serves cheap local reads from the cached response.
@@ -48,6 +48,7 @@ fractional rollout and experiment on every launch. See
 | `client.getFlag/getConfig/getKillswitch` | Cached reads for the current user. |
 | `client.universe(_:).assign()` | Assign the user within a universe (a mutual-exclusion pool — the user lands in at most one of its experiments) and read the resolved params. Auto-logs one exposure when enrolled. |
 | `client.track(_:properties:)` | Conversion telemetry (fire-and-forget). |
+| `client.t(_:_:profile:)` / `locale(profile:)` / `format(profile:)` | Published i18n strings (plurals, `{{var}}`) and locale-bound formatters — synchronous reads of the strings `loadStrings()` fetched. See [i18n](i18n.md). |
 | `see(_:)` family           | Structured error reporting. See [error-reporting](error-reporting.md). |
 
 ## Pages
@@ -58,7 +59,7 @@ fractional rollout and experiment on every launch. See
 - [configs](configs.md) — `getConfig`, defaults, typed reads.
 - [killswitches](killswitches.md) — `getKillswitch` + named override switches.
 - [experiments](experiments.md) — `universe(_:).assign()`, `Assignment`, `track`.
-- [i18n](i18n.md) — not part of the native client SDK.
+- [i18n](i18n.md) — `loadStrings`, `t` with plurals, `locale`, date/number/currency/list/relative formatters.
 - [error-reporting](error-reporting.md) — `see()` structured error reporting.
 - [testing](testing.md) — hermetic tests with an in-memory store + a stub transport.
 - [openfeature](openfeature.md) — provider status (not shipped).

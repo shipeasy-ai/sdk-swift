@@ -1,6 +1,6 @@
 ---
 name: shipeasy-swift
-description: Use Shipeasy from a native iOS/macOS/tvOS/watchOS app in Swift — feature flags, dynamic configs, kill switches, A/B experiments, metric tracking, and see() error reporting. The native client SDK uses a public client key (pk_…, safe to embed), configureClient() once at launch returns a ShipeasyClient actor, identify() binds the device user and refreshes assignments, getFlag/getConfig/getKillswitch serve cached reads, and universe(name).assign() returns an experiment Assignment. Persists the device anonymous_id across launches so bucketing is stable. SwiftPM (iOS 15+/macOS 12+/tvOS 15+/watchOS 8+).
+description: Use Shipeasy from a native iOS/macOS/tvOS/watchOS app in Swift — feature flags, dynamic configs, kill switches, A/B experiments, metric tracking, i18n (t() with plurals + locale-bound formatters), and see() error reporting. The native client SDK uses a public client key (pk_…, safe to embed), configureClient() once at launch returns a ShipeasyClient actor, identify() binds the device user and refreshes assignments, getFlag/getConfig/getKillswitch serve cached reads, and universe(name).assign() returns an experiment Assignment. Persists the device anonymous_id across launches so bucketing is stable. SwiftPM (iOS 15+/macOS 12+/tvOS 15+/watchOS 8+).
 ---
 
 # Shipeasy Swift SDK (native client)
@@ -9,8 +9,8 @@ SwiftPM SDK for **shipped iOS / macOS / tvOS / watchOS apps** (iOS 15+ / macOS 1
 / tvOS 15+ / watchOS 8+). It uses a **public client key** (`pk_…`, safe to embed),
 evaluates the device user server-side over `POST /sdk/evaluate`, and serves cheap
 local reads from the cached response. `ShipeasyClient` is a Swift `actor`, so its
-methods are `async`. There is **no server surface, no OpenFeature provider, and no
-i18n** in this SDK.
+methods are `async` (except the synchronous i18n reads `t` / `locale` /
+`format`). There is **no server surface and no OpenFeature provider** in this SDK.
 
 > The documented surface is exactly **`configureClient(clientKey:)`** (once, at
 > launch) and the **`ShipeasyClient`** it returns, plus the package-level `see()`
@@ -21,7 +21,7 @@ i18n** in this SDK.
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.1.0"),
+.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.2.0"),
 ```
 
 ```swift
@@ -130,6 +130,28 @@ await client.overrideExperiment("checkout", group: "treatment", // force a varia
 await client.clearOverrides()                                  // or removeOverride(kind:name:)
 ```
 
+## i18n — strings, plurals, formatters
+
+```swift
+// The profile rides the ONE configure call — no separate i18n init.
+let client = configureClient(clientKey: "pk_live_…", profile: "ru:prod")
+await client.loadStrings()                     // fetch (client key); cached i18nCacheTTL (60s)
+
+client.t("checkout.cta")                       // synchronous; returns the key until loaded / if missing
+client.t("cart.hello", ["name": "Аня"])        // {{name}} interpolation
+client.t("q.count", ["count": 5])              // q.count.many → "5 вопросов" (CLDR plural keys)
+client.locale()                                // "ru" (blob locale → profile language → "en")
+
+let f = client.format()                        // Foundation formatters in locale(); never throw
+f.date(Date()); f.time(Date()); f.number(1234.5)
+f.currency(10, code: "EUR"); f.list(["a", "b"])
+f.relative(-1, unit: .day)                     // "вчера"; f.relative(someDate) picks the unit
+```
+
+Values may hold ICU blocks — `{count, plural, =0 {none} one {# item} other {# items}}`.
+Every call takes an optional `profile:`. No HTML tag helpers (a native app has no
+`<head>`). Reference: <https://shipeasy-ai.github.io/sdk-swift/pages/i18n.md>
+
 ## Error reporting — see()
 
 ```swift
@@ -165,9 +187,6 @@ snippet <https://shipeasy-ai.github.io/sdk-swift/snippets/ops/see.md>
 
 - **No OpenFeature provider** in Swift — use `getFlag`. Reference:
   <https://shipeasy-ai.github.io/sdk-swift/pages/openfeature.md>
-- **No i18n** in the native client — localize with the platform's own tooling
-  (String Catalogs / `Localizable.strings`). Reference:
-  <https://shipeasy-ai.github.io/sdk-swift/pages/i18n.md>
 - **Persisted anon id** is the point of the SDK: a custom `AnonymousStore` (Keychain
   / app-group / tests) backs it via `configureClient(clientKey:store:)`; also
   `privateAttributes` (stripped from `track`/`see`), `refreshAssignments`,

@@ -6,7 +6,7 @@ Guidance for AI agents (and humans) working in this repository.
 
 The **native client** Swift SDK for [Shipeasy](https://shipeasy.ai) — for shipped
 **iOS / macOS / tvOS / watchOS** apps only. Feature flags, dynamic configs, kill
-switches, A/B experiments, metric tracking, and `see()` error reporting, using the
+switches, A/B experiments, metric tracking, i18n, and `see()` error reporting, using the
 **public client key** (`pk_…`, safe to embed). `ShipeasyClient` evaluates the
 device user server-side over `POST /sdk/evaluate`, caches the assignments for cheap
 local reads, and **persists the device `anonymous_id` across launches**. There is
@@ -15,9 +15,10 @@ source under `Sources/Shipeasy/`; tests under `Tests/ShipeasyTests/` (XCTest).
 `ShipeasyClient` is a Swift `actor`, so reads are `async`.
 
 There is **no OpenFeature provider** in Swift (the Swift OpenFeature ecosystem is
-immature) — `getFlag` is the interop surface. There is **no i18n** in the native
-client (i18n was a browser/SSR feature; a native app localizes with the platform's
-own tooling).
+immature) — `getFlag` is the interop surface. i18n (`loadStrings` / `t` / `locale`
+/ `format`, Sources/Shipeasy/I18n.swift) renders dashboard-published strings with
+the client key; it has **no HTML tag helpers** (inline data / loader script /
+head tags are for server-rendered pages — a native app has no `<head>`).
 
 ## The documented public surface (this is a contract)
 
@@ -28,7 +29,10 @@ Users are taught exactly **two** things, and the docs must never drift from them
    with `shipeasyClient()`.
 2. **`ShipeasyClient`** — the actor for *everything*: `identify(_:)` / `reset()` /
    `refreshAssignments()`, the reads `getFlag` / `getConfig` / `getKillswitch`,
-   universe assignment via `universe(_:).assign()`, and `track(_:properties:)`. All `async`.
+   universe assignment via `universe(_:).assign()`, `track(_:properties:)`, and
+   i18n — `loadStrings(profile:force:)` (async) plus the synchronous
+   `t(_:_:profile:)` / `locale(profile:)` / `format(profile:)`. The i18n profile is a
+   `configureClient(profile:)` option, never a separate init.
 
 Plus the package-level `see()` / `seeViolation()` / `controlFlowException()` error
 reporting (dispatched by the configured client), the `AnonymousStore` protocol +

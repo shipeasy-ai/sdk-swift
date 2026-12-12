@@ -1,5 +1,44 @@
 # Changelog
 
+## 3.2.0 — 2026-12-12
+
+### Added: i18n in the native client (shipeasy ops #743 / #744 / #740 parity)
+
+The Swift SDK now renders dashboard-published strings, matching sdk-ruby 4.9.1
+and sdk-ts 9.7.0. It rides the one `configureClient(...)` call and the public
+client key — there is no separate i18n init.
+
+- `configureClient(..., profile: String? = nil, cdnBaseURL: URL = https://cdn.shipeasy.ai, i18nCacheTTL: TimeInterval = 60)`
+  (same three parameters on `ShipeasyClient.init`). `profile` names the default
+  profile (`"ru:prod"`); `nil` reads the project's default profile. When set,
+  its strings are fetched at launch.
+- `ShipeasyClient.loadStrings(profile: String? = nil, force: Bool = false) async -> Bool`
+  fetches `GET {cdnBaseURL}/sdk/i18n/strings?profile=…` with `X-SDK-Key`, cached
+  per profile for `i18nCacheTTL` seconds. A failure logs at warn, keeps the last
+  good copy, and never throws.
+- `ShipeasyClient.t(_ key: String, _ variables: [String: Any] = [:], profile: String? = nil) -> String`
+  is synchronous (`nonisolated`), so it works in a SwiftUI `body`. Returns the key
+  while strings are not loaded or the key is missing; a miss or an expired copy
+  starts one background fetch. `{{var}}` interpolation; a numeric `count` picks
+  `key.<zero|one|two|few|many|other>` by the CLDR cardinal rule, then
+  `key.other`, then `key` (the plural table is ported from sdk-ruby, not
+  `.stringsdict`, so every SDK picks the same form; unknown locales use the
+  English rule); ICU `{count, plural, =0 {…} one {# …} other {# …}}` blocks are
+  expanded, `=N` beating the category, nested blocks included.
+- `ShipeasyClient.locale(profile: String? = nil) -> String` — the blob's
+  `locale`, else the profile's language (`ru` for `ru:prod`), else `en`.
+- `ShipeasyClient.format(profile: String? = nil) -> I18nFormat`, and the public
+  `I18nFormat(locale:)`: `date` (short numeric by default; `Date` or ISO 8601
+  string), `time` (hour + minute), `number`, `currency(_:code:)`,
+  `list(_:type:)` (`I18nListType.and` / `.or`), and `relative` (an amount +
+  `I18nRelativeUnit`, or a `Date` against `now`; `I18nRelativeNumeric.auto`
+  names "yesterday"). Foundation formatters only; nothing throws — a bad date
+  renders "Invalid Date". On Linux, `list` and `relative` render in English.
+
+Item 5 of the parity spec — the HTML tag helpers (`inline_data`, `script_tag`,
+`head_tags`) — does not apply: they exist for server-rendered pages, and a
+native app has no `<head>`.
+
 ## 3.1.0 — 2026-11-19
 
 ### Added: link an app error to the server exception behind it
