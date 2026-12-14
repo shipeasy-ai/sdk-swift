@@ -236,13 +236,33 @@ final class I18nTests: ShipeasyProdEnvTestCase {
     }
 
     func testMalformedBlocksAndMissingVariablesStayVerbatim() {
-        XCTAssertEqual(Plurals.format("{n, plural, one {x}", ["n": 1], "en"), "{n, plural, one {x}")
-        XCTAssertEqual(Plurals.format("{n, plural, one {x} other {y}}", [:], "en"), "{n, plural, one {x} other {y}}")
+        XCTAssertEqual(I18nMessage.format("{n, plural, one {x}", ["n": 1], locale: "en"), "{n, plural, one {x}")
+        XCTAssertEqual(I18nMessage.format("{n, plural, one {x} other {y}}", [:], locale: "en"), "{n, plural, one {x} other {y}}")
         XCTAssertEqual(
-            Plurals.format("{n, plural, one {a {m, plural, one {# m} other {# ms}}} other {# n}}", ["n": 1, "m": 3], "en"),
+            I18nMessage.format("{n, plural, one {a {m, plural, one {# m} other {# ms}}} other {# n}}", ["n": 1, "m": 3], locale: "en"),
             "a 3 ms"
         )
-        XCTAssertEqual(Plurals.format("{n, plural, =1 {one} other {#}}", ["n": 1.0], "en"), "one")
+        XCTAssertEqual(I18nMessage.format("{n, plural, =1 {one} other {#}}", ["n": 1.0], locale: "en"), "one")
+    }
+
+    func testICUSelectAndDateThroughT() {
+        let c = seeded("de", [
+            "reply": "{gender, select, female {Sie hat} male {Er hat} other {Sie haben}} geantwortet",
+            "due": "Fällig am {d, date}",
+        ], profile: "de:prod")
+        XCTAssertEqual(c.t("reply", ["gender": "male"]), "Er hat geantwortet")
+        XCTAssertEqual(c.t("reply", ["gender": "robot"]), "Sie haben geantwortet")
+        let d = Date(timeIntervalSince1970: 1_772_712_000) // 2026-03-05T12:00:00Z
+        XCTAssertEqual(c.t("due", ["d": d]), "Fällig am 5.3.2026")
+        XCTAssertEqual(c.t("due", ["d": "2026-03-05T12:00:00Z"]), "Fällig am 5.3.2026")
+        XCTAssertEqual(c.t("due", [:]), "Fällig am {d, date}", "a missing variable stays verbatim")
+        // Fallbacks render through the same formatter.
+        XCTAssertEqual(
+            c.t("missing", fallback: "Platz {n, selectordinal, other {#.}} · {n, number}", ["n": 1200]),
+            "Platz 1.200. · 1.200"
+        )
+        // Values are never parsed: braces inside a variable stay as-is.
+        XCTAssertEqual(c.t("reply", ["gender": "{male}"]), "Sie haben geantwortet")
     }
 
     func testOtherLocaleFamilies() {

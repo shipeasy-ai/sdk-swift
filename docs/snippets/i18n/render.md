@@ -9,12 +9,19 @@ let client = shipeasyClient()!
 Text(client.t("checkout.cta"))
 
 // optional `fallback:` — shown instead of the key until strings load, when the
-// key is unpublished, or when the fetch failed; same {{var}} + plural rendering
+// key is unpublished, or when the fetch failed; same {{var}} + ICU rendering
 Text(client.t("checkout.cta", fallback: "Buy {{item}}", ["item": product.name]))
 
 // variables fill {{name}} placeholders; a numeric `count` picks the plural form
 // (key.one / key.few / key.many / key.other) and expands ICU plural blocks
 Text(client.t("cart.items", ["count": cart.count, "name": user.name]))
+
+// ICU select / selectordinal / number / date work in values and fallbacks
+Text(client.t("reply", fallback: "{gender, select, female {She} male {He} other {They}} replied",
+              ["gender": user.gender]))
+Text(client.t("rank", fallback: "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+              ["n": rank]))
+Text(client.t("due", fallback: "Due {d, date}", ["d": task.dueAt]))
 
 // optional `profile:` — translate from a profile other than the configured one
 Text(client.t("checkout.cta", profile: "{{PROFILE}}"))

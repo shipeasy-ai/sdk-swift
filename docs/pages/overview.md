@@ -48,7 +48,7 @@ fractional rollout and experiment on every launch. See
 | `client.getFlag/getConfig/getKillswitch` | Cached reads for the current user. |
 | `client.universe(_:).assign()` | Assign the user within a universe (a mutual-exclusion pool — the user lands in at most one of its experiments) and read the resolved params. Auto-logs one exposure when enrolled. |
 | `client.track(_:properties:)` | Conversion telemetry (fire-and-forget). |
-| `client.t(_:fallback:_:profile:)` / `locale(profile:)` / `format(profile:)` | Published i18n strings (plurals, `{{var}}`) and locale-bound formatters — synchronous reads of the strings `loadStrings()` fetched. See [i18n](i18n.md). |
+| `client.t(_:fallback:_:profile:)` / `locale(profile:)` / `format(profile:)` | Published i18n strings (plurals, `{{var}}`, ICU select / selectordinal / number / date) and locale-bound formatters — synchronous reads of the strings `loadStrings()` fetched. See [i18n](i18n.md). |
 | `see(_:)` family           | Structured error reporting. See [error-reporting](error-reporting.md). |
 
 ## Pages
@@ -59,7 +59,7 @@ fractional rollout and experiment on every launch. See
 - [configs](configs.md) — `getConfig`, defaults, typed reads.
 - [killswitches](killswitches.md) — `getKillswitch` + named override switches.
 - [experiments](experiments.md) — `universe(_:).assign()`, `Assignment`, `track`.
-- [i18n](i18n.md) — `loadStrings`, `t` with plurals, `locale`, date/number/currency/list/relative formatters.
+- [i18n](i18n.md) — `loadStrings`, `t` with plurals and ICU message syntax, `locale`, date/number/currency/list/relative formatters.
 - [error-reporting](error-reporting.md) — `see()` structured error reporting.
 - [testing](testing.md) — hermetic tests with an in-memory store + a stub transport.
 - [openfeature](openfeature.md) — provider status (not shipped).

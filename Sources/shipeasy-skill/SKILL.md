@@ -1,6 +1,6 @@
 ---
 name: shipeasy-swift
-description: Use Shipeasy from a native iOS/macOS/tvOS/watchOS app in Swift — feature flags, dynamic configs, kill switches, A/B experiments, metric tracking, i18n (t() with plurals + locale-bound formatters), and see() error reporting. The native client SDK uses a public client key (pk_…, safe to embed), configureClient() once at launch returns a ShipeasyClient actor, identify() binds the device user and refreshes assignments, getFlag/getConfig/getKillswitch serve cached reads, and universe(name).assign() returns an experiment Assignment. Persists the device anonymous_id across launches so bucketing is stable. SwiftPM (iOS 15+/macOS 12+/tvOS 15+/watchOS 8+).
+description: Use Shipeasy from a native iOS/macOS/tvOS/watchOS app in Swift — feature flags, dynamic configs, kill switches, A/B experiments, metric tracking, i18n (t() with plurals, ICU select/selectordinal/number/date + locale-bound formatters), and see() error reporting. The native client SDK uses a public client key (pk_…, safe to embed), configureClient() once at launch returns a ShipeasyClient actor, identify() binds the device user and refreshes assignments, getFlag/getConfig/getKillswitch serve cached reads, and universe(name).assign() returns an experiment Assignment. Persists the device anonymous_id across launches so bucketing is stable. SwiftPM (iOS 15+/macOS 12+/tvOS 15+/watchOS 8+).
 ---
 
 # Shipeasy Swift SDK (native client)
@@ -21,7 +21,7 @@ methods are `async` (except the synchronous i18n reads `t` / `locale` /
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.2.0"),
+.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.3.0"),
 ```
 
 ```swift
@@ -141,6 +141,7 @@ client.t("checkout.cta")                       // synchronous; returns the key u
 client.t("cta", fallback: "Buy {{item}}", ["item": "Pro"]) // fallback (rendered) instead of the key
 client.t("cart.hello", ["name": "Аня"])        // {{name}} interpolation
 client.t("q.count", ["count": 5])              // q.count.many → "5 вопросов" (CLDR plural keys)
+client.t("reply", fallback: "{g, select, female {She} other {They}} replied", ["g": "female"])
 client.locale()                                // "ru" (blob locale → profile language → "en")
 
 let f = client.format()                        // Foundation formatters in locale(); never throw
@@ -149,7 +150,13 @@ f.currency(10, code: "EUR"); f.list(["a", "b"])
 f.relative(-1, unit: .day)                     // "вчера"; f.relative(someDate) picks the unit
 ```
 
-Values may hold ICU blocks — `{count, plural, =0 {none} one {# item} other {# items}}`.
+Values and fallbacks are an ICU MessageFormat subset, rendered identically by every
+Shipeasy SDK: `{name}`, `{n, number[, integer|percent]}`, `{d, date|time[, short|medium|long|full]}`
+(a `Date`, epoch ms or ISO 8601 string), `{n, plural, [offset:k] =0 {none} one {# item} other {# items}}`,
+`{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}` and
+`{g, select, female {She} other {They}}`, nested; `#` is the innermost plural's
+number, locale-formatted. A block that can't render (missing variable, bad value,
+malformed) stays verbatim; variable values are never parsed; no apostrophe quoting.
 Every call takes an optional `profile:`. No HTML tag helpers (a native app has no
 `<head>`). Reference: <https://shipeasy-ai.github.io/sdk-swift/pages/i18n.md>
 

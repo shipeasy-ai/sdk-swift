@@ -1,5 +1,37 @@
 # Changelog
 
+## 3.3.0 — 2026-12-13
+
+### Added: ICU select, selectordinal, number and date in `t()` (sdk-ts 9.8.0 parity)
+
+`t()` rendered `{{name}}` and ICU `plural` blocks only, so copy migrated from
+react-intl, FormatJS or Lingui showed raw `{gender, select, …}` text. Values and
+fallbacks now render the ICU subset every Shipeasy renderer shares: `{name}`,
+`{n, number[, integer|percent]}`, `{d, date|time[, short|medium|long|full]}` (a
+`Date`, epoch milliseconds or an ISO 8601 string), `plural` (now with
+`offset:k`), `selectordinal` (a CLDR ordinal table next to the cardinal one) and
+`select`, nested to any depth. One formatter (`Sources/Shipeasy/I18nMessage.swift`)
+replaces the old plural-block expansion; suffix plural keys are unchanged.
+
+Pinned to the cross-SDK golden vectors
+(`Tests/ShipeasyTests/Fixtures/i18n-message-vectors.json`, vendored byte-for-byte
+from the shipeasy monorepo) — all 64 pass.
+
+Behaviour changes, all toward the shared contract:
+
+- `#` is formatted in the locale (`1,200`, `1.200`), not printed raw (`1200`).
+- `{{name}}` names are `\w+` (letters, digits, `_`); `{{user.name}}` and
+  `{{ name }}` are no longer substituted. A `nil` / `NSNull` variable leaves the
+  placeholder verbatim instead of printing `nil`.
+- Variable values are inserted as-is and never parsed: a value containing
+  `{other}` used to be expanded by the plural pass.
+- A whole `Double` interpolates without `.0` (`3.0` → `3`), like `String()` in
+  JavaScript.
+- An `NSNumber` boolean from `JSONSerialization` is no longer a number, and an
+  `NSNumber` `1` from JSON is no longer mistaken for a boolean.
+- `I18nFormat` number formatting rounds ties away from zero (`Intl`'s
+  `halfExpand`) instead of Foundation's banker's rounding.
+
 ## 3.2.0 — 2026-12-12
 
 ### Added: i18n in the native client (shipeasy ops #743 / #744 / #740 parity)

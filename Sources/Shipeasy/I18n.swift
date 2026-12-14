@@ -210,7 +210,7 @@ enum I18n {
     /// The `t()` body, given whatever blob is cached (nil = not loaded). Same
     /// contract as sdk-ts `i18n.t(key, fallback, vars)` and sdk-ruby
     /// `Shipeasy::I18n.t`: a missing key — or no strings at all yet — renders
-    /// `fallback` through the same interpolation + plural rules, so the
+    /// `fallback` through the same message formatter, so the
     /// first frame before `loadStrings()` lands shows real copy, not a key.
     /// With no fallback, the key.
     static func translate(
@@ -219,25 +219,24 @@ enum I18n {
         let loc = locale(blob: blob, profile: profile)
         // Plurals: a numeric `count` tries key.<category>, key.other, then key.
         let found = blob.flatMap { b in Plurals.candidateKeys(key, variables, loc).first { b.strings[$0] != nil } }
-        var value = found.flatMap { blob?.strings[$0] } ?? fallback ?? key
-        for (k, v) in variables {
-            value = value.replacingOccurrences(of: "{{\(k)}}", with: "\(v)")
-        }
-        return Plurals.format(value, variables, loc)
+        let value = found.flatMap { blob?.strings[$0] } ?? fallback ?? key
+        // One code path for values AND fallbacks: `{{var}}`, `{var}` and the
+        // ICU number/date/plural/selectordinal/select subset (I18nMessage.swift).
+        return I18nMessage.format(value, variables, locale: loc)
     }
 }
 
 // MARK: - Plurals (port of sdk-ruby's Shipeasy::I18n::Plurals)
 //
-// 1. Suffix keys — with a numeric `count`, `t("q.count", ["count": 5])` looks up
-//    `q.count.<category>` (zero/one/two/few/many/other), then `q.count.other`,
-//    then `q.count`.
-// 2. ICU blocks in a value — `{count, plural, =0 {…} one {# …} other {# …}}`;
-//    `#` is the count and an exact `=N` branch wins over the category.
+// Suffix keys — with a numeric `count`, `t("q.count", ["count": 5])` looks up
+// `q.count.<category>` (zero/one/two/few/many/other), then `q.count.other`,
+// then `q.count`. ICU `plural` / `selectordinal` blocks inside a value are
+// rendered by I18nMessage, which picks their branch from the tables below.
 //
-// The CLDR cardinal rules are inlined (not `.stringsdict`, not ICU): the blob
-// comes from the dashboard, not the app bundle, and the table must match every
-// other SDK byte for byte. Any locale not in the table uses the English rule.
+// The CLDR cardinal and ordinal rules are inlined (not `.stringsdict`, not
+// ICU): the blob comes from the dashboard, not the app bundle, and the table
+// must match every other SDK byte for byte. Any locale not in a table uses the
+// English rule.
 enum Plurals {
     typealias Rule = @Sendable (_ n: Double, _ i: Int, _ int: Bool) -> String
 
@@ -293,20 +292,86 @@ enum Plurals {
     /// CLDR cardinal category of `n` in `locale` (`ru`, `ru-RU`, `ru_RU` or a
     /// `ru:prod` profile name all mean Russian).
     static func category(_ locale: String, _ n: Double) -> String {
+        let (lang, a, i, int) = operands(locale, n)
+        return (rules[lang] ?? oneOther)(a, i, int)
+    }
+
+    // CLDR ordinal rules (`selectordinal`), for every language the cardinal
+    // table covers; the ones not listed here are `other`-only in CLDR.
+    static let ordinalEnglish: Rule = { _, i, int in
+        guard int else { return "other" }
+        let m10 = i % 10, m100 = i % 100
+        if m10 == 1 && m100 != 11 { return "one" }
+        if m10 == 2 && m100 != 12 { return "two" }
+        if m10 == 3 && m100 != 13 { return "few" }
+        return "other"
+    }
+    static let ordinalOneIsOne: Rule = { _, i, int in int && i == 1 ? "one" : "other" } // fr, ms, vi
+    static let ordinalSwedish: Rule = { _, i, int in
+        let m10 = i % 10, m100 = i % 100
+        return int && (m10 == 1 || m10 == 2) && m100 != 11 && m100 != 12 ? "one" : "other"
+    }
+    static let ordinalItalian: Rule = { _, i, int in
+        int && [8, 11, 80, 800].contains(i) ? "many" : "other"
+    }
+    static let ordinalCatalan: Rule = { _, i, int in
+        guard int else { return "other" }
+        switch i {
+        case 1, 3: return "one"
+        case 2: return "two"
+        case 4: return "few"
+        default: return "other"
+        }
+    }
+    static let ordinalHungarian: Rule = { _, i, int in int && (i == 1 || i == 5) ? "one" : "other" }
+    static let ordinalUkrainian: Rule = { _, i, int in
+        int && i % 10 == 3 && i % 100 != 13 ? "few" : "other"
+    }
+    static let ordinalBelarusian: Rule = { _, i, int in
+        let m10 = i % 10, m100 = i % 100
+        return int && (m10 == 2 || m10 == 3) && m100 != 12 && m100 != 13 ? "few" : "other"
+    }
+
+    static let ordinalRules: [String: Rule] = [
+        "en": ordinalEnglish,
+        "sv": ordinalSwedish,
+        "it": ordinalItalian,
+        "ca": ordinalCatalan,
+        "hu": ordinalHungarian,
+        "fr": ordinalOneIsOne, "ms": ordinalOneIsOne, "vi": ordinalOneIsOne,
+        "uk": ordinalUkrainian,
+        "be": ordinalBelarusian,
+        "de": other, "nl": other, "da": other, "nb": other, "no": other,
+        "fi": other, "et": other, "es": other, "el": other, "tr": other,
+        "bg": other, "he": other, "pt": other, "ru": other, "pl": other,
+        "cs": other, "sk": other, "ar": other, "ja": other, "zh": other,
+        "ko": other, "th": other, "id": other,
+    ]
+
+    /// CLDR ordinal category of `n` in `locale` (`selectordinal`): `en` 1 → one
+    /// ("1st"), 2 → two, 3 → few, 11 → other. Unknown locales use English.
+    static func ordinalCategory(_ locale: String, _ n: Double) -> String {
+        let (lang, a, i, int) = operands(locale, n)
+        return (ordinalRules[lang] ?? ordinalEnglish)(a, i, int)
+    }
+
+    private static func operands(_ locale: String, _ n: Double) -> (String, Double, Int, Bool) {
         let lang = locale.split(whereSeparator: { $0 == ":" || $0 == "_" || $0 == "-" })
             .first.map { $0.lowercased() } ?? ""
         let a = abs(n)
         let int = a == a.rounded(.down)
         // Clamp before Int(): a huge count must pick a category, not trap.
         let i = a < 1e15 ? Int(a.rounded(.down)) : Int(1e15)
-        return (rules[lang] ?? oneOther)(a, i, int)
+        return (lang, a, i, int)
     }
 
-    /// A finite number from a variable value, else nil. `Bool` is excluded on
-    /// purpose: Foundation bridges it to NSNumber, and `true` is not a count.
-    static func number(_ v: Any?) -> Double? {
-        guard let v else { return nil }
-        if v is Bool { return nil }
+    /// A finite number from a variable value, else nil. A boolean is excluded
+    /// on purpose: `true` is not a count. Strings are not numbers here (the
+    /// suffix-key lookup has always ignored them); the message formatter adds
+    /// numeric strings on top.
+    static func number(_ v: Any?, allowNonFinite: Bool = false) -> Double? {
+        guard let v = I18nMessage.unwrap(v) else { return nil }
+        if isBool(v) { return nil }
         let d: Double?
         switch v {
         case let x as Int: d = Double(x)
@@ -324,8 +389,22 @@ enum Plurals {
         case let x as Decimal: d = NSDecimalNumber(decimal: x).doubleValue
         default: d = nil
         }
-        guard let d, d.isFinite else { return nil }
+        guard let d, allowNonFinite || d.isFinite else { return nil }
         return d
+    }
+
+    /// A Swift `Bool`, or an NSNumber that holds a boolean (what
+    /// JSONSerialization returns for `true`). `v is Bool` alone is wrong both
+    /// ways: on Darwin an NSNumber `1` from JSON bridges to `Bool` too.
+    static func isBool(_ v: Any) -> Bool {
+        if type(of: v) == Bool.self { return true }
+        // A real NSNumber object, not a Swift Int that would bridge to one.
+        guard type(of: v) is NSNumber.Type, let n = v as? NSNumber else { return false }
+        #if canImport(Darwin)
+        return CFGetTypeID(n as CFTypeRef) == CFBooleanGetTypeID()
+        #else
+        return String(cString: n.objCType) == "c"
+        #endif
     }
 
     /// Keys to try, in order, for `key` given the variables.
@@ -333,110 +412,6 @@ enum Plurals {
         guard let n = number(variables["count"]) else { return [key] }
         let cat = category(locale, n)
         return cat == "other" ? ["\(key).other", key] : ["\(key).\(cat)", "\(key).other", key]
-    }
-
-    /// `#` / `=N` rendering of a count: whole numbers without a trailing `.0`
-    /// (Ruby's `fmt_num`), so `=1` matches a `1.0` count.
-    static func fmtNum(_ n: Double) -> String {
-        if n == n.rounded(.down), abs(n) < 1e15 { return String(Int64(n)) }
-        return "\(n)"
-    }
-
-    /// Expand ICU plural blocks; malformed blocks or a non-numeric variable
-    /// leave the text verbatim.
-    static func format(_ text: String, _ variables: [String: Any], _ locale: String) -> String {
-        guard text.contains("plural") else { return text }
-        let s = Array(text)
-        var out = ""
-        var last = 0
-        var pos = 0
-        var replaced = false
-        while let (start, headEnd, name) = nextHead(s, from: pos) {
-            pos = headEnd
-            guard let blockEnd = balancedEnd(s, start),
-                  let v = number(variables[name]),
-                  let branches = parseBranches(Array(s[headEnd..<(blockEnd - 1)]))
-            else { continue }
-            guard let chosen = branches["=\(fmtNum(v))"] ?? branches[category(locale, v)] ?? branches["other"]
-            else { continue }
-            out += String(s[last..<start])
-            out += format(chosen, variables, locale).replacingOccurrences(of: "#", with: fmtNum(v))
-            last = blockEnd
-            pos = blockEnd
-            replaced = true
-        }
-        guard replaced else { return text }
-        return out + String(s[last...])
-    }
-
-    private static func isSpace(_ c: Character) -> Bool { c.isWhitespace }
-    private static func isWord(_ c: Character) -> Bool {
-        // Ruby's `\w` is ASCII-only by default.
-        c == "_" || (c.isASCII && (c.isLetter || c.isNumber))
-    }
-
-    /// The next `{ name , plural ,` head at or after `from`: (index of `{`,
-    /// index just past the head, variable name).
-    private static func nextHead(_ s: [Character], from: Int) -> (Int, Int, String)? {
-        var i = from
-        while i < s.count {
-            if s[i] == "{", let (end, name) = matchHead(s, i) { return (i, end, name) }
-            i += 1
-        }
-        return nil
-    }
-
-    private static func matchHead(_ s: [Character], _ open: Int) -> (Int, String)? {
-        var i = open + 1
-        func skipSpace() { while i < s.count && isSpace(s[i]) { i += 1 } }
-        skipSpace()
-        let nameStart = i
-        while i < s.count && isWord(s[i]) { i += 1 }
-        guard i > nameStart else { return nil }
-        let name = String(s[nameStart..<i])
-        skipSpace()
-        guard i < s.count, s[i] == "," else { return nil }
-        i += 1
-        skipSpace()
-        let kw: [Character] = Array("plural")
-        guard i + kw.count <= s.count, Array(s[i..<(i + kw.count)]) == kw else { return nil }
-        i += kw.count
-        skipSpace()
-        guard i < s.count, s[i] == "," else { return nil }
-        return (i + 1, name)
-    }
-
-    /// Index just past the `}` closing the `{` at `open`, or nil.
-    private static func balancedEnd(_ s: [Character], _ open: Int) -> Int? {
-        var depth = 0
-        var i = open
-        while i < s.count {
-            if s[i] == "{" { depth += 1 }
-            else if s[i] == "}" {
-                depth -= 1
-                if depth == 0 { return i + 1 }
-            }
-            i += 1
-        }
-        return nil
-    }
-
-    private static func parseBranches(_ spec: [Character]) -> [String: String]? {
-        var branches: [String: String] = [:]
-        var i = 0
-        while true {
-            while i < spec.count && isSpace(spec[i]) { i += 1 }
-            if i >= spec.count { break }
-            let selStart = i
-            while i < spec.count && spec[i] != "{" && !isSpace(spec[i]) { i += 1 }
-            let selector = String(spec[selStart..<i])
-            while i < spec.count && isSpace(spec[i]) { i += 1 }
-            guard !selector.isEmpty, i < spec.count, spec[i] == "{" else { return nil }
-            guard let close = balancedEnd(spec, i) else { return nil }
-            branches[selector] = String(spec[(i + 1)..<(close - 1)])
-            i = close
-        }
-        return branches
     }
 }
 
@@ -506,6 +481,28 @@ public struct I18nFormat: Sendable {
     /// Integer overload so an `Int` count needs no `Double(...)` at the call site.
     public func number<T: BinaryInteger>(_ value: T) -> String {
         number(Double(value))
+    }
+
+    /// `{n, number, percent}`: `0.25` → `25%` (`25 %` in `de` / `ru`).
+    func percent(_ value: Double) -> String {
+        FormatterCache.shared.numberString(
+            value, locale: locale, style: .percent, currencyCode: nil, minFraction: nil, maxFraction: nil
+        ) ?? "\(value * 100)%"
+    }
+
+    /// `{d, date}` with no style: what `Intl.DateTimeFormat(locale)` prints by
+    /// default — the CLDR `yMd` skeleton, a four-digit year (`3/5/2026`,
+    /// `5.3.2026`, `05.03.2026`), not the two-digit `.short` style.
+    func defaultDate(_ value: Date) -> String {
+        guard value.timeIntervalSince1970.isFinite else { return I18nFormat.invalidDate }
+        return FormatterCache.shared.dateString(value, locale: locale, template: "yMd")
+    }
+
+    /// `{d, time}` with no style: `Intl`'s `{ hour: "numeric", minute: "2-digit" }`
+    /// (the `jmm` skeleton — `12:00 PM`, `12:00`).
+    func defaultTime(_ value: Date) -> String {
+        guard value.timeIntervalSince1970.isFinite else { return I18nFormat.invalidDate }
+        return FormatterCache.shared.dateString(value, locale: locale, template: "jmm")
     }
 
     /// A money amount in ISO 4217 `code` (`€10.00`, `10,00 €`). A malformed
@@ -653,6 +650,19 @@ final class FormatterCache: @unchecked Sendable {
         return f.string(from: value)
     }
 
+    /// A date from a CLDR skeleton (`yMd`), resolved to the locale's own
+    /// pattern — the skeleton `Intl.DateTimeFormat` uses for its defaults.
+    func dateString(_ value: Date, locale: String, template: String) -> String {
+        lock.lock(); defer { lock.unlock() }
+        let f: DateFormatter = get("tpl|\(locale)|\(template)") {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: locale)
+            f.setLocalizedDateFormatFromTemplate(template)
+            return f
+        }
+        return f.string(from: value)
+    }
+
     func numberString(
         _ value: Double, locale: String, style: NumberFormatter.Style, currencyCode: String?,
         minFraction: Int?, maxFraction: Int?
@@ -664,6 +674,9 @@ final class FormatterCache: @unchecked Sendable {
             f.locale = Locale(identifier: locale)
             f.numberStyle = style
             if let currencyCode { f.currencyCode = currencyCode }
+            // Ties round away from zero, like Intl (`halfExpand`) — Foundation's
+            // default is banker's rounding, so `2.5` would print `2`, not `3`.
+            f.roundingMode = .halfUp
             if let minFraction { f.minimumFractionDigits = max(0, minFraction) }
             if let maxFraction { f.maximumFractionDigits = max(0, maxFraction) }
             // A min above the max would make the formatter's output undefined.

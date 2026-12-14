@@ -39,7 +39,10 @@ let package = Package(
         .executableTarget(name: "gen-readme"),
         .testTarget(
             name: "ShipeasyTests",
-            dependencies: ["Shipeasy"]
+            dependencies: ["Shipeasy"],
+            // Golden i18n message vectors, vendored byte-for-byte from the
+            // shipeasy monorepo (packages/core/src/i18n/__fixtures__/).
+            resources: [.copy("Fixtures/i18n-message-vectors.json")]
         ),
     ]
 )
