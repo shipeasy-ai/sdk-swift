@@ -1,5 +1,6 @@
 import XCTest
 @testable import Shipeasy
+@testable import ShipeasyI18n
 
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -60,7 +61,7 @@ final class I18nTests: ShipeasyProdEnvTestCase {
 
     private func seeded(_ locale: String?, _ strings: [String: String], profile: String = "x:prod") -> ShipeasyClient {
         let c = client(StringsStub([:]), profile: profile, network: false)
-        c.i18n.seed(profile, I18nBlob(locale: locale, strings: strings))
+        c.i18nStore!.seed(profile, I18nBlob(locale: locale, strings: strings))
         return c
     }
 

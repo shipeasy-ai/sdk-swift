@@ -15,6 +15,20 @@ let client = configureClient(clientKey: "pk_live_…")
 On first config it fire-and-forgets an anonymous `identify([:])`, so `getFlag`
 resolves for logged-out users without an explicit `identify`.
 
+With the modular products, pass the modules to run — only those fetch and
+answer (see [modules](modules.md)):
+
+```swift
+import ShipeasyCore
+import ShipeasyFlags
+import ShipeasyI18n
+
+let client = configureClient(
+    clientKey: "pk_live_…",
+    modules: [FlagsModule(), I18nModule(profile: "ru:prod")]
+)
+```
+
 ## `configureClient()` options
 
 | Param               | Default | Purpose |
@@ -29,9 +43,10 @@ resolves for logged-out users without an explicit `identify`.
 | `privateAttributes` | `[]`    | Attribute names usable for targeting but stripped from outbound `track()` / `see()` payloads. See [advanced](advanced.md#private-attributes). |
 | `session`           | shared `URLSession` | Optional `URLSession` for the HTTP calls. |
 | `transport`         | `URLSession`-backed | Optional low-level request transport. Injecting a stub is how tests run hermetically — see [testing](testing.md). |
-| `profile`           | `nil` → project default profile | i18n profile (`"ru:prod"`) that `t()` / `locale()` / `format()` read; when set, its strings are fetched at launch. See [i18n](i18n.md). |
-| `cdnBaseURL`        | `https://cdn.shipeasy.ai` | Where i18n strings are fetched from (`GET /sdk/i18n/strings`). |
-| `i18nCacheTTL`      | `60` | Seconds a fetched i18n profile is reused before `t()` refreshes it in the background. |
+| `modules`           | every module (`Shipeasy` barrel, call without `modules:`) | The modules to run: `[FlagsModule(), ExperimentsModule(), EventsModule(), ErrorsModule(), I18nModule()]` or any subset. Required when you import `ShipeasyCore` instead of the barrel. See [modules](modules.md). |
+| `profile`           | `nil` → project default profile | Barrel call only (with `modules:`, use `I18nModule(profile:)`). i18n profile (`"ru:prod"`) that `t()` / `locale()` / `format()` read; when set, its strings are fetched at launch. See [i18n](i18n.md). |
+| `cdnBaseURL`        | `https://cdn.shipeasy.ai` | Barrel call only (`I18nModule(cdnBaseURL:)`). Where i18n strings are fetched from (`GET /sdk/i18n/strings`). |
+| `i18nCacheTTL`      | `60` | Barrel call only (`I18nModule(cacheTTL:)`). Seconds a fetched i18n profile is reused before `t()` refreshes it in the background. |
 
 ## Environment-derived egress defaults
 

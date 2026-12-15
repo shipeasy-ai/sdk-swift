@@ -14,12 +14,13 @@ let blob = "https://github.com/\(owner)/\(repo)/blob/main"
 let pagesSite = "https://\(owner).github.io/\(repo)"
 
 let pageOrder = [
-    "overview", "installation", "configuration", "flags", "configs",
+    "overview", "installation", "configuration", "modules", "flags", "configs",
     "killswitches", "experiments", "i18n", "error-reporting", "testing",
     "openfeature", "advanced",
 ]
 let pageTitle: [String: String] = [
     "overview": "Overview", "installation": "Installation", "configuration": "Configuration",
+    "modules": "Modules",
     "flags": "Feature flags", "configs": "Dynamic configs", "killswitches": "Kill switches",
     "experiments": "Experiments", "i18n": "Internationalization", "error-reporting": "Error reporting",
     "testing": "Testing", "openfeature": "OpenFeature", "advanced": "Advanced",
@@ -28,6 +29,7 @@ let pageBlurb: [String: String] = [
     "overview": "The `configureClient()` + `ShipeasyClient` model.",
     "installation": "Install (SwiftPM), where to call `configureClient()`, custom `AnonymousStore`.",
     "configuration": "`configureClient()` key, options, the persisted anon id.",
+    "modules": "Link only what you use: `ShipeasyCore` + module products, `configureClient(modules:)`.",
     "flags": "`getFlag`, defaults, cached reads.",
     "configs": "`getConfig`, typed reads, defaults.",
     "killswitches": "`getKillswitch`, named switches.",

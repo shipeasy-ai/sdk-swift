@@ -11,8 +11,8 @@ import FoundationNetworking
 /// experiment-platform/15-usage-metering.md. The path carries sha256(apiKey) --
 /// never the raw key -- plus side/env, then feature/resource. The 2s dedup
 /// window bounds volume under loops.
-final class Telemetry: @unchecked Sendable {
-    static let defaultURL = "https://t.shipeasy.ai"
+package final class Telemetry: @unchecked Sendable {
+    package static let defaultURL = "https://t.shipeasy.ai"
 
     private let disabled: Bool
     private let dedupeMs: Double = 2000
@@ -23,7 +23,7 @@ final class Telemetry: @unchecked Sendable {
     private let lock = NSLock()
     private var last: [String: Double] = [:]
 
-    init(
+    package init(
         endpoint: String,
         sdkKey: String,
         side: String = "server",
@@ -42,7 +42,7 @@ final class Telemetry: @unchecked Sendable {
     }
 
     /// Best-effort usage beacon for one evaluation. Never blocks the caller.
-    func emit(_ feature: String, _ resource: String) {
+    package func emit(_ feature: String, _ resource: String) {
         if disabled { return }
         if dedupeMs > 0 {
             let key = "\(feature)/\(resource)"

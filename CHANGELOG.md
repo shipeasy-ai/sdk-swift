@@ -1,5 +1,56 @@
 # Changelog
 
+## 3.4.0 — 2026-12-15
+
+### Added: modular SDK — link only the modules you use
+
+The client SDK is now a core plus five feature modules, each its own SwiftPM
+library product. Depend on `ShipeasyCore` and the modules you call, and list
+them in the one configure call:
+
+```swift
+import ShipeasyCore
+import ShipeasyFlags
+import ShipeasyErrors
+
+configureClient(clientKey: "pk_live_…", modules: [FlagsModule(), ErrorsModule()])
+```
+
+| Product | Pass | Covers |
+| --- | --- | --- |
+| `ShipeasyFlags` | `FlagsModule()` | `getFlag`, `getConfig`, `getKillswitch`, `overrideFlag` / `overrideConfig` |
+| `ShipeasyExperiments` | `ExperimentsModule()` | `universe(_:).assign()`, exposures, sticky bucketing, `overrideExperiment` |
+| `ShipeasyEvents` | `EventsModule()` | `track(_:properties:)` |
+| `ShipeasyErrors` | `ErrorsModule()` | `see()` / `seeViolation()` / `controlFlowException()`, `correlate(_:)` |
+| `ShipeasyI18n` | `I18nModule(profile:cdnBaseURL:cacheTTL:)` | `loadStrings`, `t`, `locale`, `format` |
+
+- `ShipeasyCore` holds only shared infrastructure (key, URLs, env, network
+  gate, logging, telemetry, the SDK's own error reporting, identity and the
+  persisted anon id, `/collect`, the `ShipeasyClient` actor, the module
+  registry) and depends on no module. Each module depends on core only; flags
+  and experiments share one internal `/sdk/evaluate` state, so listing both is
+  still one request. CI checks the target graph and builds with
+  `--explicit-target-dependency-import-check error`; a test target linked
+  against core + flags only proves a flags-only app builds.
+- Only listed modules hit the network: without flags or experiments nothing
+  calls `/sdk/evaluate`; without i18n nothing fetches strings.
+- A module that is linked but not listed never breaks a read: the API logs one
+  warning per module and API and returns the not-ready default. The
+  `overrideFlag` / `overrideConfig` / `overrideExperiment` test helpers fail
+  loudly instead (error log + `assertionFailure`). A module that is not linked
+  has no API at all — a compile error.
+- `ShipeasyClient.hasModule(_:)` reports what a client runs.
+- There is no bug-reports module: the Swift SDK has no public intake to expose.
+
+`Shipeasy` stays the full barrel: it re-exports every module, and its
+`configureClient(clientKey:)` / `ShipeasyClient(clientKey:)` without
+`modules:` register all of them, with `profile:` / `cdnBaseURL:` /
+`i18nCacheTTL:` mapped onto `I18nModule`. Existing integrations are unchanged.
+
+Sources moved from `Sources/Shipeasy/` into per-module targets
+(`Sources/ShipeasyCore`, `ShipeasyFlags`, …); `SDK_VERSION` now lives in
+`Sources/ShipeasyCore/Version.swift`.
+
 ## 3.3.0 — 2026-12-13
 
 ### Added: ICU select, selectordinal, number and date in `t()` (sdk-ts 9.8.0 parity)

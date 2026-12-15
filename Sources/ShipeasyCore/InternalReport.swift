@@ -28,8 +28,8 @@ import FoundationNetworking
 /// singleton (mirrors how `Log` carries the process-global level): the server
 /// SDK is a single bundle, so there is no cross-talk to guard against. Inert
 /// until a real ingest key is baked in AND a context is set.
-final class InternalReport: @unchecked Sendable {
-    static let shared = InternalReport()
+package final class InternalReport: @unchecked Sendable {
+    package static let shared = InternalReport()
 
     // ---- Baked-in destination ----
     //
@@ -40,7 +40,7 @@ final class InternalReport: @unchecked Sendable {
     // the published package is safe. `/collect` treats it as a write-only ingest
     // key; it grants no read access. The canonical ingest host is api.shipeasy.ai
     // (the SDK default baseURL), which routes /collect to the edge worker.
-    static let ingestURL = "https://api.shipeasy.ai/collect"
+    package static let ingestURL = "https://api.shipeasy.ai/collect"
 
     // Sentinel used until the real key is minted + baked. While `ingestKey` is
     // still the placeholder the channel stays fully inert (see `report(_:_:)`),
@@ -49,14 +49,14 @@ final class InternalReport: @unchecked Sendable {
     //   shipeasy keys create --type client --env prod \
     //     --name "SDK internal error self-reporting" --scopes events:write
     // then replace the `ingestKey` initializer below with the returned value.
-    static let placeholderKey = "sdk_client_REPLACE_WITH_SHIPEASY_INTERNAL_ERROR_KEY"
+    package static let placeholderKey = "sdk_client_REPLACE_WITH_SHIPEASY_INTERNAL_ERROR_KEY"
 
     // Fixed consequence outcome. The guard `label` (e.g. "flags.get") is the
     // subject; the outcome is constant — no variable data — so occurrences of
     // the same internal bug fold into one issue on our dashboard. `sdk` marks
     // which language SDK reported it.
-    static let outcome = "returned a safe default"
-    static let sdkId = "swift"
+    package static let outcome = "returned a safe default"
+    package static let sdkId = "swift"
 
     private let lock = NSLock()
     // The active ingest key. Starts inert; swap in the real minted key by
@@ -83,7 +83,7 @@ final class InternalReport: @unchecked Sendable {
     /// the bundle's side + version. `enabled` defaults on; it is forced off in
     /// test mode (no network) and when the caller opts out via
     /// `disableInternalErrorReporting`.
-    func setContext(side: String, sdkVersion: String, enabled: Bool) {
+    package func setContext(side: String, sdkVersion: String, enabled: Bool) {
         lock.lock(); defer { lock.unlock() }
         self.side = side
         self.sdkVersion = sdkVersion
@@ -93,7 +93,7 @@ final class InternalReport: @unchecked Sendable {
     /// Report an SDK-internal error to Shipeasy's own project. Called from
     /// `safeRun`'s catch. `label` is the swallowed operation (e.g. "flags.get")
     /// and becomes the stable issue subject. Never throws.
-    func report(_ label: String, _ error: Error) {
+    package func report(_ label: String, _ error: Error) {
         // The whole body is wrapped so any failure — serialization, network — is
         // swallowed. It must never surface into product code, and must never log
         // (that would risk recursion through the guard).
@@ -145,7 +145,7 @@ final class InternalReport: @unchecked Sendable {
 
     /// Reset module state (context + rate limiter + key + sink) so a spec starts
     /// from a clean, inert channel. Test-only.
-    func resetForTest() {
+    package func resetForTest() {
         lock.lock(); defer { lock.unlock() }
         side = nil
         sdkVersion = nil
@@ -157,14 +157,14 @@ final class InternalReport: @unchecked Sendable {
 
     /// Stand in a real-looking key so specs can exercise the (non-network) path
     /// without the deliberately inert placeholder blocking it. Test-only.
-    func setIngestKeyForTest(_ key: String) {
+    package func setIngestKeyForTest(_ key: String) {
         lock.lock(); defer { lock.unlock() }
         ingestKey = key
     }
 
     /// Install a sink that receives the built event instead of the network POST.
     /// Test-only; pass nil to restore the network path.
-    func setSinkForTest(_ sink: (@Sendable ([String: Any]) -> Void)?) {
+    package func setSinkForTest(_ sink: (@Sendable ([String: Any]) -> Void)?) {
         lock.lock(); defer { lock.unlock() }
         self.sink = sink
     }
@@ -173,6 +173,6 @@ final class InternalReport: @unchecked Sendable {
 /// Report an SDK-internal error to Shipeasy's own project via the process-global
 /// channel. The `safeRun` catch calls this after logging locally. Fire-and-
 /// forget; never throws. `label` doubles as the stable issue subject.
-func reportInternalError(_ label: String, _ error: Error) {
+package func reportInternalError(_ label: String, _ error: Error) {
     InternalReport.shared.report(label, error)
 }

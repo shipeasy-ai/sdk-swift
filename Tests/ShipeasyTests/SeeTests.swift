@@ -1,5 +1,6 @@
 import XCTest
 @testable import Shipeasy
+@testable import ShipeasyErrors
 
 #if canImport(FoundationNetworking)
 import FoundationNetworking

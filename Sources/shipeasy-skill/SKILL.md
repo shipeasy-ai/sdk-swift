@@ -21,12 +21,36 @@ methods are `async` (except the synchronous i18n reads `t` / `locale` /
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.3.0"),
+.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.4.0"),
 ```
 
 ```swift
 import Shipeasy
 ```
+
+### Modular — link only what you use
+
+Each feature is its own SwiftPM product on top of `ShipeasyCore`:
+`ShipeasyFlags` (flags, configs, kill switches), `ShipeasyExperiments`,
+`ShipeasyEvents` (track), `ShipeasyErrors` (see), `ShipeasyI18n`. Depend on
+core + the ones you use and list them in the ONE configure call — only those
+fetch and answer. `Shipeasy` is the full barrel (every module; the call below
+without `modules:`).
+
+```swift
+import ShipeasyCore
+import ShipeasyFlags
+import ShipeasyErrors
+
+configureClient(clientKey: "pk_live_…", modules: [FlagsModule(), ErrorsModule()])
+// i18n options are module options: I18nModule(profile: "ru:prod")
+```
+
+A linked-but-unlisted module's read warns once and returns its not-ready default
+(`getFlag` → default, `track`/`see` → nothing sent); `overrideFlag` /
+`overrideExperiment` without their module fail loudly (assertionFailure). An
+unlinked module's API does not compile. Reference:
+<https://shipeasy-ai.github.io/sdk-swift/pages/modules.md>
 
 ## Configure once at launch, then identify + read
 

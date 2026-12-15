@@ -18,7 +18,29 @@ jobs:
       - name: Swift version
         run: swift --version
       - name: Build
-        run: swift build
+        # Fails when any target imports a module it does not declare — the
+        # modular isolation guarantee (docs/pages/modules.md).
+        run: swift build --build-tests --explicit-target-dependency-import-check error
+      - name: Module graph — core depends on no module, no module on another
+        run: |
+          swift package dump-package | python3 -c '
+          import json, sys
+          allowed = {
+              "ShipeasyCore": set(),
+              "ShipeasyRelease": {"ShipeasyCore"},
+              "ShipeasyFlags": {"ShipeasyCore", "ShipeasyRelease"},
+              "ShipeasyExperiments": {"ShipeasyCore", "ShipeasyRelease"},
+              "ShipeasyEvents": {"ShipeasyCore"},
+              "ShipeasyErrors": {"ShipeasyCore"},
+              "ShipeasyI18n": {"ShipeasyCore"},
+          }
+          targets = {t["name"]: {list(d.values())[0][0] for d in t["dependencies"]} for t in json.load(sys.stdin)["targets"]}
+          bad = {n: sorted(targets.get(n, set()) - ok) for n, ok in allowed.items() if targets.get(n, set()) - ok}
+          missing = sorted(set(allowed) - set(targets))
+          if bad or missing:
+              sys.exit(f"module graph violation: {bad} missing targets: {missing}")
+          print("module graph ok")
+          '
       - name: Test
         run: swift test
 

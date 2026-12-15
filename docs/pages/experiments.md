@@ -5,6 +5,8 @@ experiment per universe. You don't read an experiment by name — you ask a univ
 for an assignment. `universe(name).assign()` reads the device user's assignment
 from the cached `/sdk/evaluate` response and returns an `Assignment`.
 
+> Module: `ShipeasyExperiments` — `ExperimentsModule()`; `track` is `ShipeasyEvents` — `EventsModule()`. See [modules](modules.md).
+
 ## The `Assignment` shape
 
 ```swift

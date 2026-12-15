@@ -4,6 +4,8 @@ A flag (a.k.a. *gate*) evaluates to a `Bool` for the identified device user.
 Reads are served from the local cache of the last `/sdk/evaluate` response — no
 per-call network, safe from any thread.
 
+> Module: `ShipeasyFlags` — `FlagsModule()` (also configs and kill switches). See [modules](modules.md).
+
 ```swift
 let client = shipeasyClient()!
 await client.identify(["user_id": "u_123", "plan": "pro"])

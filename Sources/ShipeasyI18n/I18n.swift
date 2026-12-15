@@ -1,4 +1,5 @@
 import Foundation
+import ShipeasyCore
 
 // URLRequest lives in FoundationNetworking on non-Apple platforms (Linux).
 #if canImport(FoundationNetworking)
@@ -21,6 +22,125 @@ import FoundationNetworking
 //
 // There are no HTML tag helpers here (inline data / loader script / head tags):
 // those exist for server-rendered pages, and a native app has no <head>.
+//
+// This is the i18n module: add `I18nModule(profile:)` to
+// `configureClient(clientKey:modules:)`. The profile is a module option, never
+// a separate init.
+
+/// The i18n module: `loadStrings`, `t`, `locale` and `format`. Pass it to
+/// `configureClient(clientKey:modules:)`.
+///
+/// - `profile`: the profile `t()` translates from (`"ru:prod"`; default: the
+///   project's default profile). Naming one also fetches its strings at
+///   launch; without one nothing is fetched until the first `t()`.
+/// - `cdnBaseURL`: where the strings are served.
+/// - `cacheTTL`: seconds a fetched copy is reused before a refresh.
+public struct I18nModule: ShipeasyModule, ShipeasyModuleFactory {
+    public let name = "i18n"
+    public let profile: String?
+    public let cdnBaseURL: URL
+    public let cacheTTL: TimeInterval
+
+    public init(
+        profile: String? = nil,
+        cdnBaseURL: URL = URL(string: "https://cdn.shipeasy.ai")!,
+        cacheTTL: TimeInterval = 60
+    ) {
+        self.profile = profile
+        self.cdnBaseURL = cdnBaseURL
+        self.cacheTTL = cacheTTL
+    }
+
+    package func makeState(
+        _ context: ModuleContext,
+        dependencies: [String: any ShipeasyModuleState]
+    ) -> any ShipeasyModuleState {
+        // `default` is the edge's alias for the project's default profile — the
+        // same default sdk-ruby's `config.profile` carries.
+        let named = (profile?.isEmpty == false) ? profile : nil
+        return I18nStore(
+            clientKey: context.clientKey,
+            defaultProfile: named ?? "default",
+            cdnBaseURL: cdnBaseURL,
+            ttl: max(0, cacheTTL),
+            networkEnabled: context.networkEnabled,
+            transport: context.transport,
+            prefetchAtLaunch: profile != nil
+        )
+    }
+
+    static func warnMissing(_ api: String) {
+        MissingModule.warn("i18n", api: api, add: "I18nModule()", from: "ShipeasyI18n")
+    }
+}
+
+extension ShipeasyClient {
+    /// The configured i18n strings cache, or nil without ``I18nModule``.
+    nonisolated var i18nStore: I18nStore? { modules.state("i18n", as: I18nStore.self) }
+
+    /// Fetch the published strings for `profile` (default: the configured
+    /// `profile`) with the client key, so ``t(_:fallback:_:profile:)`` can resolve them.
+    /// A copy younger than the module's `cacheTTL` is reused unless `force`.
+    /// Returns whether strings are available; a failed fetch keeps the last
+    /// good copy, logs at warn, and never throws. `I18nModule(profile:)`
+    /// already starts this at launch — await it before the first render to
+    /// avoid a frame of raw keys. Without ``I18nModule``: one warning, `false`.
+    @discardableResult
+    nonisolated public func loadStrings(profile: String? = nil, force: Bool = false) async -> Bool {
+        guard let store = i18nStore else {
+            I18nModule.warnMissing("loadStrings")
+            return false
+        }
+        return await store.load(profile ?? store.defaultProfile, force: force)
+    }
+
+    /// Translate `key` from the cached strings of `profile` (default: the
+    /// configured one). Synchronous — never touches the network on the calling
+    /// thread, so it is safe in a SwiftUI `body`.
+    ///
+    /// - Returns `fallback` (rendered with the same variables and plural rules)
+    ///   while the strings are not loaded or the key is missing — or the key
+    ///   itself when no fallback is given — and starts a background fetch when
+    ///   the cache is empty or older than the TTL. Mirrors sdk-ts
+    ///   `i18n.t(key, fallback, vars)`; `fallback` comes before the variables so
+    ///   existing `t("k", ["count": 2])` calls are unchanged.
+    /// - `{{name}}` placeholders are filled from `variables`.
+    /// - A numeric `count` picks a plural form: `key.<one|few|many|…>` by the
+    ///   locale's CLDR rule, then `key.other`, then `key`.
+    /// - ICU blocks in a value — `{count, plural, =0 {none} one {# item} other {# items}}`
+    ///   — are expanded (`#` is the number; `=N` beats the category).
+    /// - Without ``I18nModule``: one warning, then the not-loaded result (the
+    ///   rendered fallback, or the key).
+    nonisolated public func t(
+        _ key: String, fallback: String? = nil, _ variables: [String: Any] = [:], profile: String? = nil
+    ) -> String {
+        guard let store = i18nStore else {
+            I18nModule.warnMissing("t")
+            let p = profile ?? "default"
+            return I18n.translate(key, fallback: fallback, variables, blob: nil, profile: p)
+        }
+        let p = profile ?? store.defaultProfile
+        store.refreshIfNeeded(p)
+        return I18n.translate(key, fallback: fallback, variables, blob: store.blob(p), profile: p)
+    }
+
+    /// The BCP 47 locale `profile` serves: the fetched blob's `locale`, else the
+    /// profile's language (`ru` for `ru:prod`), else `en`.
+    nonisolated public func locale(profile: String? = nil) -> String {
+        guard let store = i18nStore else {
+            I18nModule.warnMissing("locale")
+            return I18n.locale(blob: nil, profile: profile ?? "default")
+        }
+        let p = profile ?? store.defaultProfile
+        return I18n.locale(blob: store.blob(p), profile: p)
+    }
+
+    /// Date / time / number / currency / list / relative formatters bound to
+    /// ``locale(profile:)``: `client.format().date(d)`, `.currency(10, code: "EUR")`.
+    nonisolated public func format(profile: String? = nil) -> I18nFormat {
+        I18nFormat(locale: locale(profile: profile))
+    }
+}
 
 /// One profile's published strings: `{ "locale": "ru", "strings": { key: value } }`.
 struct I18nBlob: Sendable {
@@ -45,7 +165,7 @@ struct I18nBlob: Sendable {
 /// The per-profile strings cache behind `ShipeasyClient.t(...)`. A `final class`
 /// behind a lock (not actor state) so `t()` can stay synchronous and
 /// `nonisolated`: an actor hop would force every caller to `await` a string.
-final class I18nStore: @unchecked Sendable {
+final class I18nStore: ShipeasyModuleState, @unchecked Sendable {
     private struct Entry {
         var blob: I18nBlob?
         var fetchedAt: Date?
@@ -60,6 +180,8 @@ final class I18nStore: @unchecked Sendable {
     private let networkEnabled: Bool
     private let transport: ShipeasyClient.Transport
     private let now: @Sendable () -> Date
+    /// The app named a profile, so its strings are fetched at launch.
+    private let prefetchAtLaunch: Bool
 
     private let lock = NSLock()
     private var entries: [String: Entry] = [:]
@@ -71,8 +193,10 @@ final class I18nStore: @unchecked Sendable {
         ttl: TimeInterval,
         networkEnabled: Bool,
         transport: @escaping ShipeasyClient.Transport,
+        prefetchAtLaunch: Bool = false,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.prefetchAtLaunch = prefetchAtLaunch
         self.clientKey = clientKey
         self.defaultProfile = defaultProfile
         self.cdnBaseURL = cdnBaseURL
@@ -80,6 +204,15 @@ final class I18nStore: @unchecked Sendable {
         self.networkEnabled = networkEnabled
         self.transport = transport
         self.now = now
+    }
+
+    /// An app that names its i18n profile gets its strings fetched at launch.
+    /// Without one, nothing is fetched until the first `t()` — an app that
+    /// never translates pays no i18n request.
+    func onConfigured(_ client: ShipeasyClient) {
+        guard prefetchAtLaunch else { return }
+        let profile = defaultProfile
+        Task { [self] in _ = await self.load(profile, force: false) }
     }
 
     func blob(_ profile: String) -> I18nBlob? {

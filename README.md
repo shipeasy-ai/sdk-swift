@@ -40,7 +40,7 @@ doc page and snippet is also fetchable by URL — start from the manifest at
 ## Install
 
 ```bash
-.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.3.0")
+.package(url: "https://github.com/shipeasy-ai/sdk-swift.git", from: "3.4.0")
 ```
 
 Where to call `configureClient()` (App / `@main` / SceneDelegate) and how to plug
@@ -73,6 +73,7 @@ launch, then `await shipeasyClient()?.getFlag(...)` anywhere.
 | [Overview](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/overview.md) | The `configureClient()` + `ShipeasyClient` model. |
 | [Installation](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/installation.md) | Install (SwiftPM), where to call `configureClient()`, custom `AnonymousStore`. |
 | [Configuration](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/configuration.md) | `configureClient()` key, options, the persisted anon id. |
+| [Modules](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/modules.md) | Link only what you use: `ShipeasyCore` + module products, `configureClient(modules:)`. |
 | [Feature flags](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/flags.md) | `getFlag`, defaults, cached reads. |
 | [Dynamic configs](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/configs.md) | `getConfig`, typed reads, defaults. |
 | [Kill switches](https://github.com/shipeasy-ai/sdk-swift/blob/main/docs/pages/killswitches.md) | `getKillswitch`, named switches. |

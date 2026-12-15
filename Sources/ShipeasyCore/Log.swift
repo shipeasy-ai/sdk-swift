@@ -29,7 +29,7 @@ public enum LogLevel: Int, Sendable, Comparable {
 /// single stored global set from `Engine.init` (last engine wins, matching the
 /// default-client wiring). Writes to stderr and never throws or traps — a
 /// failure to log is swallowed, by design.
-enum Log {
+package enum Log {
     // Guarded stored global level. Default `.warn` so an unconfigured process
     // (e.g. a raw `see()` before any Engine) still surfaces warnings.
     private static let lock = NSLock()
@@ -39,22 +39,22 @@ enum Log {
     /// stderr (still gated by level). Test-only.
     private static var _sink: (@Sendable (LogLevel, String) -> Void)?
 
-    static var level: LogLevel {
+    package static var level: LogLevel {
         get { lock.lock(); defer { lock.unlock() }; return _level }
         set { lock.lock(); defer { lock.unlock() }; _level = newValue }
     }
 
     /// Install a test sink that receives `(level, message)` for every emitted
     /// line instead of the stderr write. Pass `nil` to restore stderr. Test-only.
-    static func setSink(_ sink: (@Sendable (LogLevel, String) -> Void)?) {
+    package static func setSink(_ sink: (@Sendable (LogLevel, String) -> Void)?) {
         lock.lock(); defer { lock.unlock() }
         _sink = sink
     }
 
-    static func error(_ msg: @autoclosure () -> String) { emit(.error, msg()) }
-    static func warn(_ msg: @autoclosure () -> String) { emit(.warn, msg()) }
-    static func info(_ msg: @autoclosure () -> String) { emit(.info, msg()) }
-    static func debug(_ msg: @autoclosure () -> String) { emit(.debug, msg()) }
+    package static func error(_ msg: @autoclosure () -> String) { emit(.error, msg()) }
+    package static func warn(_ msg: @autoclosure () -> String) { emit(.warn, msg()) }
+    package static func info(_ msg: @autoclosure () -> String) { emit(.info, msg()) }
+    package static func debug(_ msg: @autoclosure () -> String) { emit(.debug, msg()) }
 
     // Emit at `level` iff the configured level is verbose enough to include it.
     // Never throws or traps.
@@ -84,7 +84,7 @@ enum Log {
 /// Shipeasy's own project via the self-monitoring channel (fire-and-forget,
 /// never throws; see InternalReport.swift). `label` doubles as the stable issue
 /// subject so occurrences of the same bug dedupe.
-func safeRun<T>(_ label: String, _ fallback: T, _ fn: () throws -> T) -> T {
+package func safeRun<T>(_ label: String, _ fallback: T, _ fn: () throws -> T) -> T {
     do {
         return try fn()
     } catch {

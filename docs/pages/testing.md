@@ -9,6 +9,11 @@ Tests run **hermetically** — no network, no `UserDefaults` — by constructing
 You then `await identify(...)` and assert against the ordinary reads. There is no
 `configureClient` in a test — you build the client yourself.
 
+With the `Shipeasy` barrel, `ShipeasyClient(clientKey:…)` builds every module.
+If your app links `ShipeasyCore` plus module products, pass the modules the code
+under test reads — `ShipeasyClient(clientKey: "pk_test", …, transport: stub,
+modules: [FlagsModule()])` — see [modules](modules.md).
+
 ```swift
 import XCTest
 @testable import Shipeasy
@@ -128,6 +133,11 @@ in-code decision. `overrideExperiment` requires the experiment to be **known to 
 client** (present in the cached assignments) so its owning universe is resolvable;
 `overridesSnapshot()` returns the current store (`flags` / `configs` /
 `experiments` → forced group) for tooling.
+
+An override whose module is not configured (`overrideFlag` without
+`FlagsModule()`, `overrideExperiment` without `ExperimentsModule()`) **fails
+loudly**: it logs an error and trips an `assertionFailure`, which stops the test
+run, because an override that silently does nothing hides a broken test.
 
 ## Resetting global state
 

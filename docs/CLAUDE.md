@@ -38,9 +38,9 @@ docs/
   `EVENT_NAME`, `SUCCESS_EVENT`, `PROFILE`.
 - `skill` — path to the installable skill.
 - `pages` — map of page key → path. The **keys are a fixed vocabulary shared
-  across all SDKs**: `overview, installation, configuration, flags, configs,
-  killswitches, experiments, i18n, error-reporting, testing, openfeature,
-  advanced`. Don't rename keys. (Swift has no OpenFeature provider — its
+  across all SDKs**: `overview, installation, configuration, modules, flags,
+  configs, killswitches, experiments, i18n, error-reporting, testing,
+  openfeature, advanced`. Don't rename keys. (Swift has no OpenFeature provider — its
   `openfeature` page documents that.)
 - `snippets` — nested `{ group: { leaf: path } }`. Groups: `release`, `metrics`
   (track), `i18n`, `ops` (see). Adding a snippet = add the file **and** its
@@ -51,6 +51,9 @@ docs/
 One feature-reference page per fixed key. Each starts with an H1 and documents
 that feature for **this SDK's real API** — the native client: `configureClient()`
 + `ShipeasyClient` (public client key, `/sdk/evaluate`, persisted device anon id).
+Lead with the modular form (`ShipeasyCore` + module products,
+`configureClient(clientKey:modules:)`) where a page shows setup; the `Shipeasy`
+barrel without `modules:` stays valid and is what most snippets assume.
 There is **no server surface** (no `configure(apiKey:)` / `Client(user)` /
 `Engine`) — see the repo-root `CLAUDE.md`. Reads are `async`.
 

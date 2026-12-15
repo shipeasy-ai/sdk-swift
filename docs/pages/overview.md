@@ -51,10 +51,17 @@ fractional rollout and experiment on every launch. See
 | `client.t(_:fallback:_:profile:)` / `locale(profile:)` / `format(profile:)` | Published i18n strings (plurals, `{{var}}`, ICU select / selectordinal / number / date) and locale-bound formatters — synchronous reads of the strings `loadStrings()` fetched. See [i18n](i18n.md). |
 | `see(_:)` family           | Structured error reporting. See [error-reporting](error-reporting.md). |
 
+Each feature is its own module — `ShipeasyFlags`, `ShipeasyExperiments`,
+`ShipeasyEvents`, `ShipeasyErrors`, `ShipeasyI18n` — on top of `ShipeasyCore`.
+Link only the ones you use and list them in
+`configureClient(clientKey:modules:)`; the `Shipeasy` product is the full
+barrel. See [modules](modules.md).
+
 ## Pages
 
 - [installation](installation.md) — SwiftPM dependency, platforms, where to call `configureClient`, and custom anon-id stores.
 - [configuration](configuration.md) — `configureClient(...)`, every option, the persisted anon-id, `shipeasyClient()`.
+- [modules](modules.md) — link only what you use: `ShipeasyCore` + module products, `configureClient(modules:)`.
 - [flags](flags.md) — `getFlag`, defaults.
 - [configs](configs.md) — `getConfig`, defaults, typed reads.
 - [killswitches](killswitches.md) — `getKillswitch` + named override switches.

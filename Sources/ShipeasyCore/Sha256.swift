@@ -6,9 +6,9 @@ import Foundation
 /// dependency-free implementation keeps the flags SDK zero-dep on every platform.
 /// Its output is byte-identical to CryptoKit's `SHA256` and the reference SDKs
 /// (verified against the FIPS test vectors).
-enum SESHA256 {
+package enum SESHA256 {
     /// Lowercase hex SHA-256 of `string`'s UTF-8 bytes.
-    static func hex(_ string: String) -> String {
+    package static func hex(_ string: String) -> String {
         digest(Array(string.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 

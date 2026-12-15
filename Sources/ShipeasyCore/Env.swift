@@ -27,7 +27,7 @@ import Foundation
 /// True when the host runtime looks like a production deployment. `configuredEnv`
 /// is the SDK's own `env` option (dev/staging/prod); it is consulted only when no
 /// native runtime env var is set and the compile flag is inconclusive.
-func isProductionEnv(_ configuredEnv: String? = nil) -> Bool {
+package func isProductionEnv(_ configuredEnv: String? = nil) -> Bool {
     if let native = readNativeEnv() {
         return native == "production" || native == "prod"
     }

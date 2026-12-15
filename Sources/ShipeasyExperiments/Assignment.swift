@@ -41,34 +41,11 @@ public struct Assignment: Sendable {
     }
 }
 
-/// One experiment entry from the cached `/sdk/evaluate` response, retaining the
-/// owning `universe` so ``ShipeasyClient/universe(_:)`` can scan the pool.
-struct CachedExperiment: Sendable {
-    let inExperiment: Bool
-    let group: String
-    let params: [String: Any]?
-    let universe: String?
-}
-
 /// A programmatic experiment override: force `universe(...).assign()` to enrol the
 /// unit in `group`, with `params` layered over the universe defaults. Set via
 /// ``ShipeasyClient/overrideExperiment(_:group:params:)`` and cleared by
-/// ``ShipeasyClient/clearOverrides()``. Actor-isolated state, so it needn't be
-/// `Sendable`.
+/// `clearOverrides()`. Actor-isolated state, so it needn't be `Sendable`.
 struct ExperimentOverride {
     let group: String
     let params: [String: Any]
-}
-
-// The client evaluates nothing locally (the edge owns evaluation over
-// `/sdk/evaluate`); it only needs to coerce the loosely-typed values the edge
-// returns for flags and kill switches into a `Bool`.
-enum Eval {
-    /// Coerce an edge-returned value (`Bool`, or `1`/`1.0`) into a Bool.
-    static func enabled(_ v: Any?) -> Bool {
-        if let b = v as? Bool { return b }
-        if let i = v as? Int { return i == 1 }
-        if let d = v as? Double { return d == 1 }
-        return false
-    }
 }

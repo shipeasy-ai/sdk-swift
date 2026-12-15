@@ -5,6 +5,8 @@ exception documents its product **consequence**, not just its stack. Reports are
 fire-and-forget POSTs; `see()` never blocks or throws into your code, and every
 event is tagged with the side `"client"`.
 
+> Module: `ShipeasyErrors` — `ErrorsModule()`. See [modules](modules.md).
+
 ## The chain
 
 `see(error).causesThe(subject).to(outcome, extras:)` — `to(_:extras:)` is the

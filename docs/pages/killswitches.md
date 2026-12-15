@@ -4,6 +4,8 @@ A kill switch reports whether a panic/disable switch is engaged. It returns a
 `Bool` — `true` means the switch is **on** (the thing it guards is killed). The
 value comes from the cached `/sdk/evaluate` response.
 
+> Module: `ShipeasyFlags` — `FlagsModule()`. See [modules](modules.md).
+
 ```swift
 let client = shipeasyClient()!
 await client.identify(["user_id": "u_123"])

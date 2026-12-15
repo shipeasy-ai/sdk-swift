@@ -1,5 +1,6 @@
 import XCTest
 @testable import Shipeasy
+@testable import ShipeasyI18n
 
 /// The ICU message subset behind `t()` (I18nMessage.swift). The golden vectors
 /// are the cross-renderer contract shared with sdk-ts, the CDN loader and every
